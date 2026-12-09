@@ -1,0 +1,64 @@
+/* MORPHISTO notebooks: text, code and results told apart by muted colours.
+   Installed by the MORPHISTO launcher as ~/.jupyter/custom/custom.css and
+   loaded only by the JupyterLab it starts (--LabApp.custom_css=True); the
+   light theme only. Source: notebooks/morphisto/landing/morphisto.css */
+
+[data-jp-theme-light='true'] {
+  --morphisto-text-bg: #fbf8f1;      /* paper: what the notebook explains */
+  --morphisto-text-bar: #d9cba6;
+  --morphisto-code-bg: #edf2f5;      /* slate: the code */
+  --morphisto-code-bar: #93abb9;
+  --morphisto-out-bg: #f3f7f0;       /* sage: what the code printed or shows */
+  --morphisto-out-bar: #a9c39c;
+}
+
+/* room between cells */
+[data-jp-theme-light='true'] .jp-Notebook .jp-Cell {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* text (markdown) */
+[data-jp-theme-light='true'] .jp-Notebook .jp-MarkdownCell .jp-RenderedMarkdown {
+  background: var(--morphisto-text-bg);
+  border-left: 4px solid var(--morphisto-text-bar);
+  border-radius: 6px;
+  padding: 8px 14px 4px 14px;
+}
+
+/* code (folded code: its first line) */
+[data-jp-theme-light='true'] .jp-Notebook .jp-CodeCell .jp-InputArea-editor,
+[data-jp-theme-light='true'] .jp-Notebook .jp-CodeCell .jp-InputPlaceholder .jp-Placeholder-content {
+  background: var(--morphisto-code-bg);
+  border: none;
+  border-left: 4px solid var(--morphisto-code-bar);
+  border-radius: 6px;
+}
+[data-jp-theme-light='true'] .jp-Notebook .jp-CodeCell .jp-InputArea-editor .cm-editor,
+[data-jp-theme-light='true'] .jp-Notebook .jp-CodeCell .jp-InputArea-editor .cm-gutters {
+  background: transparent;
+}
+[data-jp-theme-light='true'] .jp-Notebook .jp-CodeCell .jp-InputArea-editor .cm-content {
+  font-size: 12px;
+}
+
+/* results (printed text, figures, panels), in the column of text and code */
+[data-jp-theme-light='true'] .jp-Notebook .jp-CodeCell .jp-OutputArea:not(:empty) {
+  background: var(--morphisto-out-bg);
+  border-left: 4px solid var(--morphisto-out-bar);
+  border-radius: 6px;
+  margin: 4px 0 0 var(--jp-cell-prompt-width);
+  padding: 4px 8px;
+}
+[data-jp-theme-light='true'] .jp-Notebook .jp-CodeCell .jp-OutputArea-prompt {
+  display: none;
+}
+[data-jp-theme-light='true'] .jp-Notebook .jp-CodeCell .jp-OutputArea-output pre {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* the cell being edited keeps JupyterLab's own highlight */
+[data-jp-theme-light='true'] .jp-Notebook .jp-Cell.jp-mod-active .jp-InputArea-editor {
+  border-left-color: var(--jp-brand-color1);
+}

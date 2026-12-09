@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MORPHISTO manual</title>
+<style>
+body { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 920px;
+       margin: 32px auto; padding: 0 22px; line-height: 1.6; color: #17323a; }
+h1, h2, h3, h4 { font-family: Georgia, serif; color: #0b4d5b; }
+h1 { font-size: 2em; border-bottom: 3px solid #3e9ea7; padding-bottom: .25em; }
+h2 { font-size: 1.55em; margin-top: 2.2em; border-bottom: 2px solid #d9f0f0; padding-bottom: .2em; }
+h3 { font-size: 1.2em; margin-top: 1.6em; }
+a { color: #3e9ea7; }
+code { background: #eef6f6; padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+pre { background: #f4f9f9; padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; margin: 12px 0; font-size: .94em; }
+th, td { border: 1px solid #cfe3e3; padding: 5px 10px; text-align: left; vertical-align: top; }
+th { background: #d9f0f0; }
+blockquote { border-left: 4px solid #f7a541; margin: 12px 0; padding: 4px 14px;
+             background: #fff7ec; }
+</style>
+</head>
+<body>
+<p align="center"><img src="MORPHISTO.png" width="360"></p>
+
+<h1 id="morphisto-user-manual">MORPHISTO user manual</h1>
+<p><strong>Morphologies In Situ Ontology</strong>: from the raw volume to every cell's shape, class and place in the tissue.</p>
+<p>This manual covers the pipeline notebooks A to J as they stand on 9 December 2026. On that day image restoration became its own step, D, and every step after it moved one letter on (see <a href="#upgrading">Upgrading from the old letters</a>). Each notebook also explains itself: its first cells say what it reads and writes, and the text under every part heading says what to do there. This manual gathers that in one place and adds what all the notebooks share.</p>
+<hr />
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#what">What MORPHISTO does</a></li>
+<li><a href="#getting-started">Getting started</a>
+   - <a href="#launcher">Starting MORPHISTO</a>
+   - <a href="#landing">The landing page</a>
+   - <a href="#folders">Data folder and results folders</a>
+   - <a href="#environments">Environments and GPU</a>
+   - <a href="#upgrading">Upgrading from the old letters</a></li>
+<li><a href="#common">How every notebook works</a>
+   - <a href="#layout">Layout of a notebook</a>
+   - <a href="#load">LOAD: choosing the inputs</a>
+   - <a href="#channel-fields">Channel fields</a>
+   - <a href="#export">EXPORT: the export panel</a>
+   - <a href="#run-record">The run record</a>
+   - <a href="#settings">Saved settings</a>
+   - <a href="#lock">The notebook lock</a>
+   - <a href="#finish">FINISH, free memory and the Next buttons</a></li>
+<li><a href="#notebooks">The notebooks</a>
+   - <a href="#step-a">A · Alignment</a>
+   - <a href="#step-b">B · Spectral unmixing</a>
+   - <a href="#step-c">C · Deconvolution</a>
+   - <a href="#step-d">D · Image restoration</a>
+   - <a href="#step-e">E · Nuclear segmentation</a>
+   - <a href="#step-e-plus">E+ · Review and repair labels</a>
+   - <a href="#step-f">F · Nuclear classification</a>
+   - <a href="#step-g">G · Cell segmentation</a>
+   - <a href="#step-h">H · Morphology analysis</a>
+   - <a href="#step-i">I · Cytometry analysis</a>
+   - <a href="#step-j">J · Comparative analysis</a></li>
+<li><a href="#training">Training data and models</a>
+   - <a href="#repair-crops">Repair crops</a>
+   - <a href="#ipad">iPad batches</a>
+   - <a href="#fine-tuning">Fine-tuning Cellpose in E</a>
+   - <a href="#ledger">Label ledger and suspect ranker</a></li>
+<li><a href="#files">Files reference</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ol>
+<hr />
+<p><a id="what"></a></p>
+<h2 id="1-what-morphisto-does">1. What MORPHISTO does</h2>
+<p>MORPHISTO is a set of Jupyter notebooks for 3D fluorescence volumes of tissue, typically Imaris <code>.ims</code> files. It cleans up the image, finds every nucleus and the cell around it, decides which nuclei are positive for a marker, and then measures each cell's shape, its marker levels and where it sits in the tissue. Each step is one notebook, named by a letter. The steps fall into three stages.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Stage</th>
+<th style="text-align: left;">Step</th>
+<th style="text-align: left;">Notebook</th>
+<th style="text-align: left;">What it does</th>
+<th style="text-align: left;">Reads</th>
+<th style="text-align: left;">Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Prepare the image</strong> (A–D)</td>
+<td style="text-align: left;">A</td>
+<td style="text-align: left;"><code>A_alignment</code></td>
+<td style="text-align: left;">Brings the rounds and tiles of an IBEX stack into register, channel by channel.</td>
+<td style="text-align: left;">IBEX rounds (<code>.ims</code>)</td>
+<td style="text-align: left;">aligned stack</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">B</td>
+<td style="text-align: left;"><code>B_spectral_unmixing</code></td>
+<td style="text-align: left;">Takes bleed-through out: separates fluorophores from overlapping channels.</td>
+<td style="text-align: left;"><code>.ims</code></td>
+<td style="text-align: left;">unmixed OME-TIFF</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">C</td>
+<td style="text-align: left;"><code>C_deconvolution</code></td>
+<td style="text-align: left;">Puts out-of-focus light back where it came from, with a measured or computed PSF.</td>
+<td style="text-align: left;"><code>.ims</code> / <code>.tif</code></td>
+<td style="text-align: left;">deconvolved <code>.ims</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">D</td>
+<td style="text-align: left;"><code>D_image_restoration</code></td>
+<td style="text-align: left;">Channel arithmetic, then denoise, flatten, sharpen: a recipe per channel, previewed, then streamed over the whole volume.</td>
+<td style="text-align: left;"><code>.ims</code></td>
+<td style="text-align: left;">restored <code>.ims</code> + report</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Find the objects</strong> (E–G)</td>
+<td style="text-align: left;">E</td>
+<td style="text-align: left;"><code>E_nuclear_segmentation</code></td>
+<td style="text-align: left;">Finds every nucleus with Cellpose, and trains the model on your repairs.</td>
+<td style="text-align: left;">image</td>
+<td style="text-align: left;">nuclei labels</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">E+</td>
+<td style="text-align: left;"><code>E+_repair_labels</code></td>
+<td style="text-align: left;">Refine, check, rank the suspects, repair by hand (whole image or crops, desktop or iPad), and export the labels to keep.</td>
+<td style="text-align: left;">image + labels</td>
+<td style="text-align: left;">nuclei labels + crops</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">F</td>
+<td style="text-align: left;"><code>F_nuclear_classification</code></td>
+<td style="text-align: left;">Click examples, train, predict: every nucleus positive or negative, with a blind test.</td>
+<td style="text-align: left;">E labels + markers</td>
+<td style="text-align: left;">classes + repaired nuclei</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">G</td>
+<td style="text-align: left;"><code>G_cell_segmentation</code></td>
+<td style="text-align: left;">Grows whole cells from their nuclei, reviews them, finds protrusion dots.</td>
+<td style="text-align: left;">F export + <code>.ims</code></td>
+<td style="text-align: left;">cell labels + features</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Read the biology</strong> (H–J)</td>
+<td style="text-align: left;">H</td>
+<td style="text-align: left;"><code>H_morphology_analysis_v2</code></td>
+<td style="text-align: left;">Shape space, archetypes and each cell's tissue context.</td>
+<td style="text-align: left;">G export</td>
+<td style="text-align: left;">archetypes + <code>.h5ad</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">I</td>
+<td style="text-align: left;"><code>I_cytometry_analysis</code></td>
+<td style="text-align: left;">FlowJo-style gating on every nucleus and cell; populations light up in the tissue.</td>
+<td style="text-align: left;">F / G / H results</td>
+<td style="text-align: left;">populations + gates</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">J</td>
+<td style="text-align: left;"><code>J_comparative_analysis</code></td>
+<td style="text-align: left;">Reference against condition: a shape classifier and the statistics between samples.</td>
+<td style="text-align: left;">H analysis</td>
+<td style="text-align: left;">comparison tables</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Which steps you need.</strong> The image steps are used only when your data need them. A is for IBEX experiments with several staining rounds; B for panels whose fluorophores bleed into each other's channels; C for confocal stacks that benefit from deconvolution; D for denoising, background, contrast and channel arithmetic. Nuclear segmentation (E) needs only a nuclei image, so you can start there. A typical route through one sample is E → E+ → F → G → H → I, with J to compare samples.</p>
+<p><strong>Why this order.</strong> Spectral unmixing (B) and deconvolution (C) need the raw intensities of the image; denoising, background and contrast steps change them. That is why restoration (D) comes after both.</p>
+<p><strong>Under construction.</strong> B and J carry an <em>UNDER CONSTRUCTION</em> tag on the landing page and in the Next buttons: they are still being built.</p>
+<p><strong>Morphology v1.</strong> An older morphology notebook, <code>H_morphology_analysis</code>, is still in the folder but no longer on the landing page; the landing page and G's Next button lead to <code>H_morphology_analysis_v2</code>. See <a href="#step-h">H</a>.</p>
+<p><strong>The X_ tools.</strong> Notebooks whose names start with <code>X_</code> (for example <code>X_label_feedback</code>, used in <a href="#training">Training data and models</a>) are separate tools. They live one folder up, in <code>notebooks/</code>, and are not part of the A–J sequence.</p>
+<hr />
+<p><a id="getting-started"></a></p>
+<h2 id="2-getting-started">2. Getting started</h2>
+<p><a id="launcher"></a></p>
+<h3 id="starting-morphisto">Starting MORPHISTO</h3>
+<p>Double-click <strong>MORPHISTO</strong> on the Desktop. The shortcut activates the conda environment <code>danuser</code>, starts JupyterLab in the folder <code>notebooks\morphisto</code> of the repository and opens the landing page, <code>00_MORPHISTO.ipynb</code>.</p>
+<p>Work in JupyterLab in the browser, as the shortcut opens it. The widgets work best there; some plots drawn from a button do not appear in other notebook front ends (PyCharm, for example).</p>
+<p><a id="landing"></a></p>
+<h3 id="the-landing-page">The landing page</h3>
+<p>The landing page is a notebook with a single page in it. At the top are the MORPHISTO emblem and the step letters in their colours. Below that, the three stages each have a row of cards, one card per notebook, showing:</p>
+<ul>
+<li>an icon with the step letter in the step's colour (E+ has its own badge),</li>
+<li>the notebook's name and a sentence on what it does,</li>
+<li>what it reads and what it writes (<code>reads → writes</code>).</li>
+</ul>
+<p><strong>Click a card to open the notebook in a new JupyterLab tab.</strong> The footer of the page reminds you of the notebook lock, the environment (<code>danuser</code>) and where the X_ tools are.</p>
+<p>The page sums up the rules every notebook follows. Each notebook takes the previous step's newest results from the data folder, writes into its own <code>&lt;data folder&gt;/&lt;notebook&gt;/</code>, asks before replacing a file and keeps a run record.</p>
+<p><a id="folders"></a></p>
+<h3 id="data-folder-and-results-folders">Data folder and results folders</h3>
+<p><strong>Data folder.</strong> This is the folder that holds your image. When you choose the main input in LOAD, its folder becomes the <em>workspace</em>. If the file you choose lies inside a results folder (for example a label file exported into <code>E_nuclear_segmentation/</code>), MORPHISTO climbs out of the results folder and takes the data folder above it. In alignment (A), the data folder is the reference round's folder. For tiles it is the folder that holds the round folders, and for EXPORT it is the stitched file's folder.</p>
+<p><strong>Results folders.</strong> Everything a notebook writes goes into a folder named after the notebook, inside the data folder: <code>&lt;data folder&gt;/&lt;notebook&gt;/</code>. Plots go into its <code>plots/</code> sub-folder. At LOAD each notebook prints two lines, so you can always see where you are:</p>
+<pre><code>Workspace  : D:\data\sample1
+Results    : D:\data\sample1\E_nuclear_segmentation
+</code></pre>
+<p>After a few steps a data folder looks like this:</p>
+<pre><code>D:\data\sample1\                      the data folder
+    sample1.ims                       your image
+    pipeline_audit.jsonl              run records of all notebooks together
+    cellpose_network\                 Cellpose cache of F and G (next to the image)
+    label_ledger\                     label history and suspect scores (E+, X_label_feedback)
+    C_deconvolution\
+    D_image_restoration\
+    E_nuclear_segmentation\           labels exported by E and by E+
+    E+_repair_labels\                 E+'s run record
+    F_nuclear_classification\
+    G_cell_segmentation\
+    H_morphology_analysis_v2\
+    I_cytometry_analysis\
+    J_comparative_analysis\
+</code></pre>
+<p>A notebook can pre-fill its inputs only from results inside the same data folder, so keep one sample's steps together in one data folder.</p>
+<p><strong>What is kept elsewhere, on purpose:</strong></p>
+<ul>
+<li>Training material for Cellpose (the repair crops, the fine-tuned models, the training runs) and the suspect ranker are kept in the repository's <code>results/</code> folder. They are pooled across datasets. See <a href="#training">Training data and models</a>.</li>
+<li>The batches for repair on the iPad go to the Google Drive folder <code>G:/My Drive/MORPHISTO repair</code>.</li>
+<li>E+ exports its labels into E's results folder, <code>E_nuclear_segmentation/</code>, because that is where F looks for them.</li>
+<li>F and G keep the output of their Cellpose network pass in <code>cellpose_network/</code> next to the image.</li>
+</ul>
+<p><a id="environments"></a></p>
+<h3 id="environments-and-gpu">Environments and GPU</h3>
+<ul>
+<li><strong><code>danuser</code></strong> runs every pipeline notebook (the kernel is called "Python 3"). The Desktop shortcut activates it for you.</li>
+<li><strong><code>micro-sam2</code></strong> is used only by the SAM2 tools of the label repair in E+. They start their own worker in that environment, on the GPU; you do nothing.</li>
+</ul>
+<p>These steps use the GPU:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Step</th>
+<th style="text-align: left;">What runs on the GPU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">B</td>
+<td style="text-align: left;">NNLS unmixing (through CuPy; without it the notebook runs on the CPU and says "CPU-vectorized")</td>
+</tr>
+<tr>
+<td style="text-align: left;">C</td>
+<td style="text-align: left;">Deconvolution, with <em>Use GPU</em> ticked</td>
+</tr>
+<tr>
+<td style="text-align: left;">E</td>
+<td style="text-align: left;">Cellpose inference and Cellpose fine-tuning</td>
+</tr>
+<tr>
+<td style="text-align: left;">E+</td>
+<td style="text-align: left;">SAM2 repair tools (in the <code>micro-sam2</code> worker)</td>
+</tr>
+<tr>
+<td style="text-align: left;">F, G</td>
+<td style="text-align: left;">The optional Cellpose network pass</td>
+</tr>
+<tr>
+<td style="text-align: left;">H</td>
+<td style="text-align: left;">The 3D autoencoder (<em>Use GPU (CUDA)</em>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">J</td>
+<td style="text-align: left;">The shape classifier (on the GPU when one is available, else on the CPU)</td>
+</tr>
+</tbody>
+</table>
+<p>A notebook's kernel keeps its main memory and GPU memory until the kernel ends. End each notebook's kernel before you start the next heavy step (see <a href="#finish">FINISH</a>).</p>
+<p><a id="upgrading"></a></p>
+<h3 id="upgrading-from-the-old-letters">Upgrading from the old letters</h3>
+<p>On 9 December 2026 image restoration became step D, and the later steps moved one letter on:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Old</th>
+<th style="text-align: left;">New</th>
+<th style="text-align: left;">Notebook</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">A, B, C (deconvolution)</td>
+<td style="text-align: left;">unchanged</td>
+<td style="text-align: left;"><code>A_alignment</code>, <code>B_spectral_unmixing</code>, <code>C_deconvolution</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">C (image restoration)</td>
+<td style="text-align: left;"><strong>D</strong></td>
+<td style="text-align: left;"><code>D_image_restoration</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">D</td>
+<td style="text-align: left;"><strong>E</strong></td>
+<td style="text-align: left;"><code>E_nuclear_segmentation</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">D+</td>
+<td style="text-align: left;"><strong>E+</strong></td>
+<td style="text-align: left;"><code>E+_repair_labels</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">E</td>
+<td style="text-align: left;"><strong>F</strong></td>
+<td style="text-align: left;"><code>F_nuclear_classification</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">F</td>
+<td style="text-align: left;"><strong>G</strong></td>
+<td style="text-align: left;"><code>G_cell_segmentation</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">G, G v2</td>
+<td style="text-align: left;"><strong>H</strong>, H v2</td>
+<td style="text-align: left;"><code>H_morphology_analysis</code>, <code>H_morphology_analysis_v2</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">H</td>
+<td style="text-align: left;"><strong>I</strong></td>
+<td style="text-align: left;"><code>I_cytometry_analysis</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">I</td>
+<td style="text-align: left;"><strong>J</strong></td>
+<td style="text-align: left;"><code>J_comparative_analysis</code></td>
+</tr>
+</tbody>
+</table>
+<p>Results made before the change sit in folders with the old names, for example <code>D_nuclear_segmentation/</code>, where the renamed notebooks no longer look. Move them once per data folder, and once per machine for the repository. In a terminal with <code>danuser</code> active, in the repository folder, run:</p>
+<pre><code>python scripts/migrate_step_letters.py --dry-run &quot;D:\data\sample1&quot;    (only lists the changes)
+python scripts/migrate_step_letters.py &quot;D:\data\sample1&quot;              (once per data folder; several folders allowed)
+python scripts/migrate_step_letters.py --repo                         (once per machine)
+</code></pre>
+<p>In a data folder the script renames the results folders. If the new folder already exists, the old folder's files move into it; a name that exists in both is left in the old folder and listed. The script also renames label files that carry a stage code (<code>&lt;sample&gt;_D-auto_&lt;hash&gt;.tif</code> becomes <code>&lt;sample&gt;_E-auto_&lt;hash&gt;.tif</code>), rewrites the old names and codes in run records, lineage files and ledgers, and leaves a marker file (<code>.morphisto_step_letters</code>), so a second run changes nothing. Images are renamed, never rewritten.</p>
+<p><code>--repo</code> does the same for the repository: the remembered loads in <code>src/</code> (<code>D_nuclear_segmentation_inputs.json</code> becomes <code>E_nuclear_segmentation_inputs.json</code>, and so on), the crops ledger, the ranker folder and the sidecar files of the training crops.</p>
+<p>Saved settings files in <code>src/</code> keep their old names (see <a href="#settings">Saved settings</a>).</p>
+<hr />
+<p><a id="common"></a></p>
+<h2 id="3-how-every-notebook-works">3. How every notebook works</h2>
+<p>All the pipeline notebooks follow one house standard. Once you know one of them, you can find your way in the others.</p>
+<p><a id="layout"></a></p>
+<h3 id="layout-of-a-notebook">Layout of a notebook</h3>
+<ol>
+<li><strong>Banner.</strong> The title in the step's colour, with a paragraph on what the notebook does.</li>
+<li><strong>About.</strong> Reads (what, from which step, where it is pre-filled from), Writes (the results folder and what goes into it), Environment, and the notebook's own workflow notes.</li>
+<li><strong>Setup.</strong> The first code cell. Run it first. It shows the <em>pipeline bar</em> (the step letters A … J: the current step in its colour, earlier steps green, later steps grey, the optional A and B in italics; hover over a letter for its name) and the <em>notebook lock</em> next to it.</li>
+<li><strong>Parts.</strong> These are numbered: <code>1. LOAD DATA</code>, <code>2. …</code>, up to <code>n. EXPORT</code>, then <code>FINISH</code>. The steps inside a part carry badges: <code>1</code>, <code>2</code>, <code>3</code> for the main line, and <code>OPTION</code> for steps you may skip. B also has a <code>HELP</code> badge.</li>
+<li><strong>Next.</strong> The last cell holds buttons to the next notebook.</li>
+</ol>
+<p>Run the cells from the top down. An <code>OPTION</code> cell that you do not need can be skipped. Most panels show their own buttons; long runs show a progress bar, and messages appear as aligned status lines (<code>Results    : …</code>, <code>Next       : …</code>).</p>
+<p><a id="load"></a></p>
+<h3 id="load-choosing-the-inputs">LOAD: choosing the inputs</h3>
+<ul>
+<li>Every input has a file row with <strong>Browse</strong>. No notebook asks you to type a path into code.</li>
+<li><strong>Pre-filled from the previous step.</strong> Where a notebook reads an earlier step's output, its fields are filled with that step's <em>newest</em> output in the workspace. For example, F fills in the newest label file in <code>E_nuclear_segmentation/</code>, and G fills in the newest nuclei and classification of G's own and F's exports.</li>
+<li><strong>Remembered loads.</strong> Fields that are still blank get the files of the last successful load of that notebook. Files that have disappeared are skipped. The notebook stores these in <code>src/&lt;notebook&gt;_inputs.json</code> after every successful load.</li>
+<li><strong>The load sets the results folder.</strong> The LOAD cell or button makes <code>&lt;data folder&gt;/&lt;notebook&gt;/</code> the results folder, creates it, starts the run record there and prints the <code>Workspace</code> and <code>Results</code> lines.</li>
+</ul>
+<p>Always check the pre-filled paths before you load. <em>Newest</em> means the most recent file of the expected kind in that folder, which is not necessarily the one you meant.</p>
+<p><a id="channel-fields"></a></p>
+<h3 id="channel-fields">Channel fields</h3>
+<p>F, G and H take markers through a channel field (<code>Ch:</code>, or the intensity field). Each comma-separated entry becomes one marker:</p>
+<ul>
+<li>a channel index: <code>1, 3</code>;</li>
+<li>an expression over channels written <code>c&lt;N&gt;</code>: <code>c0+c1+c7</code> (a composite), <code>0.5*c2 - c4</code>, <code>max(c0,c1)</code>, <code>mean(c0,c1,c7)</code>.</li>
+</ul>
+<p>Masks enter as 0/1, and the result of an expression on masks is thresholded at &gt; 0. So <code>c0+c1</code> is the union, <code>c0*c1</code> the overlap, and <code>c0-c1</code> is c0 without c1. For example, <code>c0+c2+c3, 0, 2, 3</code> gives four markers: the composite and each of its channels.</p>
+<p><a id="export"></a></p>
+<h3 id="export-the-export-panel">EXPORT: the export panel</h3>
+<p>Every notebook ends its work with one <code>EXPORT</code> part. Its panel works the same way everywhere:</p>
+<ul>
+<li>It <strong>lists every file</strong> the export will write and marks each one as <em>new</em> or <em>exists</em>. Ticking options (what to export) updates the list.</li>
+<li><strong>Add to names</strong> puts a word of your own into every file name.</li>
+<li><strong>Nothing is replaced without asking.</strong> If a file exists, you choose: write with an addition to the name (a free one is suggested), overwrite, or cancel.</li>
+<li>After writing, it lists what it wrote, with sizes, and records it in the run record.</li>
+</ul>
+<p>The file names follow fixed patterns, because the next steps find their inputs by those patterns (for example <code>_mac-labels.tif</code>, <code>_repaired_nuclei.tif</code>, <code>_classification.csv</code>, or the date and time at the end of E's label files). Where that matters, <em>Add to names</em> puts your word before the ending the next step looks for, so the file is still found.</p>
+<p>Other buttons that save a result ask the same question before they replace a file. The exceptions are caches, which are rewritten by design whenever their inputs or settings change: E's flow checkpoint and grid-search network output, F's review checkpoints, the <code>cellpose_network/</code> cache of F and G, I's measures, and the best-epoch weights during J's training. Deleting files you made always asks first (E+ <em>Delete all crops</em>). The one exception is E's <em>Clear Training Slices</em>, which deletes only scratch files.</p>
+<p><a id="run-record"></a></p>
+<h3 id="the-run-record">The run record</h3>
+<p>Every notebook keeps a record of what was done, with no cell to run for it. The record starts when LOAD sets the results folder:</p>
+<ul>
+<li><code>audit.jsonl</code> in the results folder holds every event, one line each: inputs, settings, button clicks, exports, errors.</li>
+<li><code>report.html</code> in the results folder is the readable version. Open it in a browser. It starts with <em>At a glance</em> (the key facts) and the <em>Steps</em> of each run, in plain sentences, such as "Input: stack.ims" or "Wrote 2 files: stack_deconv.ims (1.2 GB), stack_deconv.json". A new run starts each time LOAD opens the record. The report shows the last 20 runs; older ones stay in <code>audit.jsonl</code>.</li>
+<li>The report rewrites itself shortly after every step, and at once after an export or an error. Button clicks are recorded as steps, and an error in a cell is recorded too.</li>
+<li><code>pipeline_audit.jsonl</code> in the data folder collects the events of all notebooks of that sample.</li>
+</ul>
+<p>If you want the latest run's steps printed in the notebook, call <code>mio.run_record()</code> in a cell.</p>
+<p>Some exports also write provenance next to their files, for example C's <code>.json</code> beside the deconvolved image and the <code>_lineage.json</code> beside E's and E+'s label files.</p>
+<p><a id="settings"></a></p>
+<h3 id="saved-settings">Saved settings</h3>
+<ul>
+<li><strong>Set as default / Save as Defaults</strong> in a panel stores its settings for the next session, in <code>src/&lt;name&gt;_defaults.json</code>. Panels start from them.</li>
+<li>Some settings files keep the step letters they had before 9 December 2026: <code>D_training_defaults.json</code>, <code>D_slice_prep_defaults.json</code> and <code>D_augmentation_defaults.json</code> hold E's Cellpose-training settings, and <code>E_cellpose_defaults.json</code>, <code>E_tissue_mask_defaults.json</code> and <code>E_training_defaults.json</code> hold F's. This is intended; do not rename them.</li>
+<li>C keeps named presets of optics and deconvolution settings in <code>notebooks/deconv_presets.json</code>.</li>
+<li>D keeps its saved recipes in <code>recipes/</code> in its results folder.</li>
+</ul>
+<p><a id="lock"></a></p>
+<h3 id="the-notebook-lock">The notebook lock</h3>
+<p>The button next to the pipeline bar locks the notebook. It makes the <code>.ipynb</code> file read-only on disk, so no save can overwrite it: not a save by hand, not autosave, not a script. The button reads <strong>Locked (read-only)</strong> or <strong>Unlocked</strong>; click it to switch.</p>
+<ul>
+<li>Save your work before you lock. While a notebook is locked, every save fails. That is the point: you can run a locked notebook as usual, and your results still go to the results folder.</li>
+<li>Unlock it only to keep changes to the notebook itself.</li>
+</ul>
+<p><a id="finish"></a></p>
+<h3 id="finish-free-memory-and-the-next-buttons">FINISH, free memory and the Next buttons</h3>
+<p>Every notebook ends with <strong>FINISH → FREE MEMORY: End the kernel</strong>. That cell ends the notebook's kernel and frees its memory (main and GPU) before the next notebook. <strong>Export first: everything not written is lost.</strong> JupyterLab may then report that the kernel died and start a fresh one. That is expected.</p>
+<p>Below FINISH, the <strong>Next</strong> panel says <em>"Done here? Export, end the kernel above, then move on"</em>. It shows a large button to the next notebook and, below it, smaller buttons to the alternatives and to <em>All notebooks</em> (the landing page):</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">From</th>
+<th style="text-align: left;">Next</th>
+<th style="text-align: left;">Alternatives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">A</td>
+<td style="text-align: left;">B</td>
+<td style="text-align: left;">C, D, E</td>
+</tr>
+<tr>
+<td style="text-align: left;">B</td>
+<td style="text-align: left;">C</td>
+<td style="text-align: left;">D, E</td>
+</tr>
+<tr>
+<td style="text-align: left;">C</td>
+<td style="text-align: left;">D</td>
+<td style="text-align: left;">E</td>
+</tr>
+<tr>
+<td style="text-align: left;">D</td>
+<td style="text-align: left;">E</td>
+<td style="text-align: left;">–</td>
+</tr>
+<tr>
+<td style="text-align: left;">E</td>
+<td style="text-align: left;">E+</td>
+<td style="text-align: left;">F</td>
+</tr>
+<tr>
+<td style="text-align: left;">E+</td>
+<td style="text-align: left;">F</td>
+<td style="text-align: left;">E</td>
+</tr>
+<tr>
+<td style="text-align: left;">F</td>
+<td style="text-align: left;">G</td>
+<td style="text-align: left;">–</td>
+</tr>
+<tr>
+<td style="text-align: left;">G</td>
+<td style="text-align: left;">H (v2)</td>
+<td style="text-align: left;">I</td>
+</tr>
+<tr>
+<td style="text-align: left;">H (v1 and v2)</td>
+<td style="text-align: left;">I</td>
+<td style="text-align: left;">J</td>
+</tr>
+<tr>
+<td style="text-align: left;">I</td>
+<td style="text-align: left;">J</td>
+<td style="text-align: left;">–</td>
+</tr>
+<tr>
+<td style="text-align: left;">J</td>
+<td style="text-align: left;">back to the overview: <em>"The end of the pipeline … then start the next sample"</em></td>
+<td style="text-align: left;">–</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><a id="notebooks"></a></p>
+<h2 id="4-the-notebooks">4. The notebooks</h2>
+<p>Each chapter gives what the notebook does, what it reads and writes, and its parts in order with the essential how-to. The notebook's own text under each heading has the details.</p>
+<hr />
+<p><a id="step-a"></a></p>
+<h3 id="a-alignment">A · Alignment</h3>
+<p><code>A_alignment</code>. Brings the staining rounds of an IBEX experiment, one <code>.ims</code> per round, into register on their nuclear channel. It does a rigid registration on nuclei near the tissue surface, refines it by optical flow, block matching or a per-slice affine, and then applies it to every channel. It works on whole volumes, or tile by tile for stitching in Imaris. A stitched <code>.ims</code> can then be exported as one TIFF per channel.</p>
+<p><strong>Reads.</strong> The rounds as <code>.ims</code>, either as whole volumes (a reference round and the moving rounds) or as one folder of tiles per round (<code>… Image N.ims</code>). For EXPORT, the stitched <code>.ims</code>.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/A_alignment/</code>, with three sub-folders:
+- <code>ibex_aligned/</code> for whole volumes: one TIFF per round and channel, the merged rounds, and the log <code>ibex_alignment.log</code>;
+- <code>ibex_tile_aligned/</code> for tiles: one TIFF per tile with all rounds, for stitching in Imaris;
+- <code>ims_channels/</code> from EXPORT: one 16-bit TIFF per channel.</p>
+<p>Every TIFF carries the voxel size.</p>
+<p><strong>Workflow.</strong> Use part 1 <em>or</em> part 2, then part 3.</p>
+<p><strong>1. WHOLE-VOLUME ALIGNMENT</strong>
+1. <em>Files and settings.</em> Choose the reference and the moving rounds. With <em>Sequential alignment</em> each round is aligned to the one before it; put them in order with <em>Up</em> / <em>Dn</em>. Then choose the method and its settings. <em>Set as default</em> keeps the settings in <code>src/A_alignment_defaults.json</code>; the whole-volume and tile panels share this file.
+2. <em>Load.</em> Reads the shape, voxel size, channels and pyramid levels of every round, and sets the results folder.
+3. OPTION <em>Preview in napari.</em> Shows each round's nuclear channel at the registration level, raw and after the surface-masked CLAHE that the registration sees, with the detected tissue surface as layers.
+4. <em>Run.</em> Registers each moving round on the nuclear channel and applies the transform to all channels. If <code>ibex_aligned/</code> already holds results, you choose a new folder (an addition to its name), overwrite, or cancel.
+5. <em>Summary.</em> For each round: the time of each stage, the landmarks and inliers of the rigid registration, and the Pearson correlation of the nuclear channels before and after.
+6. <em>Check in napari.</em> The reference's nuclear channel in blue, each registered round in a colour, and each round's original (hidden).</p>
+<p><strong>2. TILE ALIGNMENT.</strong> For datasets acquired as overlapping tiles. Each tile is registered on its own, which catches local drift that a single global correction misses. Tiles are matched across rounds by their <em>Image N</em> index.
+1. <em>Folders and settings.</em> Choose the reference round's folder and the moving rounds' folders (<em>Browse</em> under <em>Add folder</em>; select one and <em>Remove</em> drops it).
+2. <em>Match tiles.</em> Shows each round's tiles as <em>ok</em> or <em>MISSING</em>, the channels of each round to rename (expand a round), and the tile the previews will show. Sets the results folder.
+3. OPTION <em>Preview CLAHE</em> and OPTION <em>Check one tile.</em> The second aligns the preview tile of every round with the current settings and shows it in napari, without writing anything.
+4. <em>Run all tiles.</em> Writes into <code>ibex_tile_aligned/</code>, asking first if the folder already holds results.
+5. <em>Summary.</em> For each tile and round: the Pearson correlation before, after the rigid registration and after the refinement (<code>*</code> means the refinement was rejected), plus landmarks, inliers, rotation, Z offset and time.</p>
+<p>Then stitch the tiles in Imaris.</p>
+<p><strong>3. EXPORT.</strong> This part needs no alignment in the same session: run the setup cell, then this part. Choose the stitched <code>.ims</code> and click <em>Load metadata</em>, which sets the results folder to <code>&lt;its data folder&gt;/A_alignment/</code>. Then pick the channels. The files are <code>&lt;stem&gt;_ch&lt;N&gt;_&lt;channel&gt;.tif</code> in <code>ims_channels/</code>.</p>
+<hr />
+<p><a id="step-b"></a></p>
+<h3 id="b-spectral-unmixing">B · Spectral unmixing</h3>
+<p><code>B_spectral_unmixing</code> (<em>under construction</em>). Unmixes fluorophore contributions in multiplex confocal images with a mixing matrix, built either from empirical ROI spectra or from theoretical FPbase curves.</p>
+<p><strong>Reads.</strong> The <code>.ims</code> image. Optionally, the pipeline config and mixing matrix of an earlier export, which replace drawing ROIs and building the matrix.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/B_spectral_unmixing/</code>: the unmixed volumes (OME-TIFF, one per method), the channel-separated volume, the mixing matrix, the pipeline config, a copy of the QC plots, the full-volume batch output and <code>runs.log</code>. Each step's plots go to <code>plots/</code>.</p>
+<p><strong>Two paths through part 3, run one of them:</strong></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Path</th>
+<th style="text-align: left;">When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>3A Empirical</strong></td>
+<td style="text-align: left;">You have single-stain reference slides, or can draw ROIs on single-positive regions.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3B Theoretical</strong></td>
+<td style="text-align: left;">You know the fluorophores and the detector bandpasses but have no single-stain data.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>1. LOAD DATA</strong>
+1. <em>Input.</em> The IMS file and its pyramid level. The voxel size comes from the file; edit it if the file has none or it is wrong.
+2. <em>Load.</em> Loads the volume lazily and sets the results folder.
+3. OPTION <em>Previous pipeline.</em> Pre-filled with the newest config and matrix in the results folder. Leave it blank and skip the cell to start fresh.</p>
+<p><strong>2. CHANNEL NAMES.</strong> Edit the names and confirm them. They must be unique.</p>
+<p><strong>3. MIXING MATRIX</strong>
+- <em>3A Empirical.</em> napari opens with the channels. Draw ROIs on single-positive regions, one shapes layer per fluorophore (autofluorescence can be drawn as its own component). Then extract the spectra, build the matrix and assign each fluorophore to an excitation track; entries across tracks are set to zero.
+- <em>3B Theoretical.</em> Enter the FPbase names and the detector bandpasses.
+- <em>3C Common.</em> Resume here after 3A or 3B. Staining groups (which dyes can be stained together for the reference acquisition) and panel QC.</p>
+<p><strong>4. UNMIXING</strong>
+1. <em>Mixing matrix and fluorophores.</em> The matrix source, and the inclusion toggle to leave a fluorophore out without acquiring again.
+2. <em>Panel QC.</em> Two numbers per fluorophore: <em>collection efficiency</em> (the share of the dye's photons its assigned detector captures) and <em>pairwise crosstalk</em> (how much of dye B's signal lands in dye A's channel). How to read them:
+   - all efficiencies above 50 % and all crosstalk below 15 %: the panel is clean;
+   - an efficiency below 30 %: that dye is under-detected; look for a better-matched detector bandpass or a dedicated channel;
+   - one crosstalk value above 30 %: strong bleed-through from that pair;
+   - a worst-pair value close to the target's efficiency: the two dyes are nearly indistinguishable. Replace one in the matrix review, or exclude it with the inclusion toggle.
+3. OPTION <em>Intensity adjustment.</em> A global slider and a ±20 % fine-tune per marker rescale the channels before unmixing, without touching the matrix. Use it when your sample's channel balance has drifted from the reference acquisition (another antibody batch, bleaching, laser drift).
+4. <em>Unmix.</em> Choose the methods and run them:
+   - NNLS: non-negative and GPU-accelerated;
+   - wNNLS: with an offset;
+   - LstSq: the fastest, but can give negative abundances;
+   - Tikhonov: L2 regularisation for ill-conditioned matrices;
+   - NMF: seeded from the matrix.</p>
+<p>The <strong>first</strong> method chosen is the one the batch and the export use.</p>
+<p><strong>5. UNMIXING RESULTS.</strong> MIP comparison; OPTION <em>Channel separation</em> (splits two overlapping channels by ratio or SAM, with a threshold to tune); phasor plot and mixing matrix; check in napari.</p>
+<p><strong>6. BATCH: FULL VOLUME.</strong> Runs the tuned pipeline (matrix, method, wNNLS offset or Tikhonov alpha, channel separation) on a whole IMS file, by default the loaded one at full resolution. The files are named as in the export.</p>
+<p><strong>7. EXPORT.</strong> The unmixed volumes, the channel-separated volume, the mixing matrix, the pipeline config (with this run's settings, which a later run or the batch reuses) and the QC plots, all named after the IMS file. OPTION <em>Run summary</em> appends the run to <code>runs.log</code>.</p>
+<p><strong>HELP.</strong> The notebook's own troubleshooting table:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Symptom</th>
+<th style="text-align: left;">Likely cause</th>
+<th style="text-align: left;">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Condition number &gt; 100</td>
+<td style="text-align: left;">ROIs contain bleed-through</td>
+<td style="text-align: left;">Move the ROIs to purer regions, or use Tikhonov</td>
+</tr>
+<tr>
+<td style="text-align: left;">Condition number &gt; 50</td>
+<td style="text-align: left;">Moderate spectral overlap</td>
+<td style="text-align: left;">Try Tikhonov with alpha 0.01–0.1</td>
+</tr>
+<tr>
+<td style="text-align: left;">Voxel size 1.0 µm (fallback)</td>
+<td style="text-align: left;">The file's metadata could not be read</td>
+<td style="text-align: left;">Enter the voxel size in <em>Input</em></td>
+</tr>
+<tr>
+<td style="text-align: left;">NNLS reports "CPU-vectorized"</td>
+<td style="text-align: left;">CuPy is not installed</td>
+<td style="text-align: left;">It still runs, on the CPU</td>
+</tr>
+</tbody>
+</table>
+<p>For quick tests, load a coarser pyramid level.</p>
+<hr />
+<p><a id="step-c"></a></p>
+<h3 id="c-deconvolution">C · Deconvolution</h3>
+<p><code>C_deconvolution</code>. Deconvolves one channel of a confocal stack (IMS or TIFF) by accelerated Richardson-Lucy with Butterworth regularisation. The PSF is either theoretical (Gibson-Lanni, confocal, optionally depth-dependent) or measured. The background is taken from the histogram, and SNR, quality and acuity are set as in Huygens. You try the settings on a crop first, then run them on the whole image.</p>
+<p><strong>Reads.</strong> An IMS or TIFF stack, one channel at a time. Optionally a CZI file for the optics, a measured bead PSF (TIFF), and, for the Huygens comparison, an original crop and Huygens' result of it.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/C_deconvolution/</code>:
+- <code>&lt;image&gt;_deconv.ims</code>: every channel of the image, with each deconvolved channel in its place. Alternatively, the deconvolved channel alone as TIFF.
+- A provenance <code>.json</code> next to each file.
+- The comparison and convergence plots of each run, in <code>plots/</code>.</p>
+<p><strong>1. LOAD DATA.</strong>
+- Choose the file and click <em>Load metadata</em>. Pick the channel and pyramid level, and check the voxel size (Z, XY) and the optics: numerical aperture, emission wavelength (per channel), immersion medium (oil, water, glycerol, air), sample refractive index and pinhole in Airy units. <em>Load CZI metadata</em> fills the optics in from the microscope's CZI file.
+- <em>Presets</em> store optics and settings by name; <em>Save preset</em> and <em>Delete</em> manage them.
+- <em>Load channel</em> loads the image.
+- <em>Test on crop first</em> with Z / Y / X ranges, then <em>Load crop into state</em>, lets you iterate quickly on a small region. <em>Restore full image</em> brings the whole image back.</p>
+<p><strong>2. MICROSCOPE PARAMETERS &amp; PSF.</strong>
+- Set the PSF box size and the PSF source: <em>Theoretical (Gibson-Lanni)</em>, or <em>Load from TIFF</em> for a measured bead PSF (blank: the bead PSF of the last run).
+- <em>Confocal mode</em> needs the excitation wavelength.
+- <em>Depth-dependent PSF</em> corrects spherical aberration in depth zones (number of zones, uniform or adaptive spacing, slab overlap).
+- Click <em>Compute PSF</em>.</p>
+<p><strong>3. BACKGROUND ESTIMATION.</strong> <em>Show histogram</em> shows the histogram of the volume and a line profile through the middle slice; the background is estimated at the 5th percentile to start with. Adjust it and click <em>Set background</em>. This value is subtracted before deconvolution.</p>
+<p><strong>4. DECONVOLUTION.</strong>
+- Settings: <em>SNR</em>, <em>Quality</em> (Fast 25, Standard 50, High 100 or Brave 200 iterations), <em>Acuity</em> and <em>Min iterations</em>.
+- Options: <em>Correct Z-bleaching</em> (exponential or linear fit), <em>BG reduction only</em> (skips the RL iterations), <em>Use GPU</em>.
+- <em>Run deconvolution</em> starts the run and <em>Cancel</em> stops it. <em>Save to preset</em> keeps the settings.
+- OPTION <em>Huygens comparison</em> compares the original, Huygens Professional's result and this result: MIPs, radial power spectrum, difference map, line profiles and intensity histograms.</p>
+<p><strong>5. EXPORT.</strong>
+- <strong>.ims</strong> (default): <code>&lt;image&gt;_deconv.ims</code> holds every channel of the image, with the deconvolved one in its place (same name, colour and number, so the next notebooks find it).
+  - To deconvolve another channel, run it and export again: it goes into the same file, and the channels deconvolved before stay. <em>Overwrite</em> updates the file; an addition to the name writes the updated file as a new one; another <em>Filename</em> starts again from the input.
+  - Intensities are kept as deconvolved. 16-bit rounds them and clips above 65535 (the number of clipped voxels is printed); 32-bit keeps them.
+  - Only the whole image is exported, not a crop.
+- <strong>TIFF</strong>: the deconvolved channel alone, <code>&lt;image&gt;_&lt;channel&gt;_deconv.tif</code>, stretched to the full 16-bit range.</p>
+<p><strong>Tip.</strong> Settle the settings on a crop, then restore the full image and run again before you export.</p>
+<hr />
+<p><a id="step-d"></a></p>
+<h3 id="d-image-restoration">D · Image restoration</h3>
+<p><code>D_image_restoration</code> (banner: IMAGE RESTORATION AND PROCESSING). Builds a recipe of restoration steps per channel (denoising, background, contrast, geometry, data type), tries it on a preview, then streams it over the whole volume into a new <code>.ims</code> with a report. New channels can first be made from two existing ones. D comes after unmixing (B) and deconvolution (C), which need the raw intensities.</p>
+<p><strong>Reads.</strong> An Imaris <code>.ims</code>: C's <code>&lt;image&gt;_deconv.ims</code>, or any <code>.ims</code>. The last file chosen is filled in.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/D_image_restoration/</code>: <code>&lt;name&gt;_restored.ims</code> with its <code>.recipe.json</code> and an HTML report, and saved recipes in <code>recipes/</code>.</p>
+<p><strong>1. LOAD DATA.</strong> Pick the file as <strong>INPUT</strong>, click <strong>LIST</strong> to see what it contains, then click <strong>LOAD</strong>.</p>
+<p><strong>2. CHANNEL ARITHMETIC.</strong> Builds a <strong>NEW CHANNEL</strong> from two channels.
+- Pick <strong>CHANNEL A</strong> and <strong>CHANNEL B</strong>, each with a factor, and the <strong>OPERATION</strong> between them: subtract, add, multiply, ratio, max, min, mean, or A alone × factor.
+- <strong>PREVIEW</strong> it on its own full-resolution crop (the default) or on the downsampled level. <strong>SET CROP</strong> shows channel A of the whole image, downsampled, in napari: click the crop centre into the <em>arithmetic crop centre</em> layer and the orange box follows. The preview shows the channel as the file will hold it (values below 0 become 0), and the value range under it tells you what writing will do.
+- Give it a <strong>NAME</strong> and <strong>COMMIT</strong> it, or <strong>DISCARD</strong> the preview.</p>
+<p>A committed channel is a channel of the file from then on: choose it under <em>Channel</em> in part 3 to give it a recipe, and the export lists it. Committed channels can be combined again. Nothing is computed ahead: a committed channel is made from its source channels whenever it is read, and it travels with the recipe.</p>
+<p><strong>3. RECIPE AND PREVIEW</strong>
+1. <em>Channel and preview.</em> Select the <strong>CHANNEL</strong> to process first; come back for the next one when you are done. The preview runs on the downsampled full image or on a full-resolution crop (the default), which you place in napari by putting a spot at its centre.
+2. <em>Recipe.</em> Define the operations that run in sequence on that channel, including bit-depth conversion and flips or rotations. <strong>LOAD</strong> and <strong>SAVE</strong> recipes at the bottom. <strong>PREVIEW</strong> shows what each step does, with a gain/loss pixel map. Each step works on the output of the step before.</p>
+<p><strong>4. EXPORT.</strong>
+- <strong>PLANNED OPERATIONS</strong>: all steps in order, with their parameters, the output name, the data type and the geometry.
+- <strong>CHANNELS IN THE OUTPUT</strong>: for every channel choose <em>Restored</em>, <em>Restored + original</em>, <em>Original only</em> or <em>Leave out</em>.
+- <strong>WRITE</strong>: an existing file is never replaced without asking; add to its name or overwrite.</p>
+<hr />
+<p><a id="step-e"></a></p>
+<h3 id="e-nuclear-segmentation">E · Nuclear segmentation</h3>
+<p><code>E_nuclear_segmentation</code> (banner: NUCLEI SEGMENTATION). Segments the nuclei of a 3D image with Cellpose (Cellpose-SAM, or a model fine-tuned here) and exports them. Refining, reviewing and repairing the labels is done in <a href="#step-e-plus">E+</a>, which exports the version the next steps start from. The crops repaired in E+ train Cellpose further here.</p>
+<p><strong>Reads.</strong> The nuclei image (<code>.ims</code>, <code>.tif</code> or <code>.h5</code>) and its nuclei channel. If the image is a crop, also the original it was cut from: its tissue range normalizes every crop the same way. The voxel size is read from an <code>.ims</code> and gives the anisotropy.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/E_nuclear_segmentation/</code>:
+- the exported labels, <code>&lt;image&gt;_segmentation_&lt;YYYYMMDD_HHMMSS&gt;.tif</code>, with <code>…_centroids.csv</code> (label id, centroid in voxels and µm, volume; if ticked) and <code>…_lineage.json</code>;
+- the flow checkpoint <code>&lt;image&gt;_flows_checkpoint.npz</code> and the grid search's network output (caches, reused while the model and settings stay the same);
+- the model-comparison plots.</p>
+<p>The flow checkpoint also serves E+: its cell probability is used to refine the labels, and its Cellpose features to rank suspects. Training material is kept in the repository's <code>results/</code> (see <a href="#training">Training data and models</a>).</p>
+<p><strong>1. LOAD DATA.</strong> In the first cell, choose the image and its nuclei channel (and, for a crop, the original and its channel). Then run the load cell. The image's data folder becomes the workspace and the results folder is set. The image itself is read in part 2.</p>
+<p><strong>2. CELLPOSE</strong>
+1. <em>Cellpose configuration.</em> Set the model (<em>Model</em>: a pretrained Cellpose-SAM or Cellpose-DINO variant, or a custom model by path), the diameter and the mask settings: <em>Flow Thresh</em>, <em>CellProb</em>, <em>Min Size</em>, <em>Max Iter</em>, <em>Flow3D Smooth</em> and <em>Batch Size</em>. <em>Save as Defaults</em> keeps them.
+2. <em>Normalize and preview.</em> Loads the image and shows what Cellpose will see.
+   - <em>Normalization.</em> By default a volume is normalized by its tissue range (the 1st–99th percentile of the voxels above the tissue threshold). A fine-tuned model offers its saved normalization (its <code>_norm.json</code>), selected by default.
+   - <em>Seed cap.</em> For large volumes, the seed cap prevents running out of GPU memory. It is switched on above 200 million voxels and shows the memory it allows.
+   - <em>Run mode.</em> <em>Full pipeline</em>, or <em>Resume from checkpoint</em>. Resume is offered only when the checkpoint was made with the same model and settings.
+3. <em>Run inference.</em> Runs in two phases.
+   - Phase 1 runs the network and saves the flow checkpoint.
+   - Phase 2 computes the masks from the flows. You can repeat phase 2 with other mask settings without running the network again.
+   - The result opens in napari: image, labels, outlines, centroids, and, when available, cell probability and flows.
+   - If the kernel crashes, choose <em>Resume from checkpoint</em> and run the cell again.</p>
+<p><strong>3. MODEL COMPARISON</strong> (optional). Tick the pretrained models and the fine-tuned models found in the models folder (Cellpose saves them without a file extension), or add paths. The next cell runs the same crop through each and shows the label maps side by side.</p>
+<p><strong>4. HYPERPARAMETER OPTIMIZATION</strong> (optional). A grid over <code>flow_threshold</code> (0.2, 0.4, 0.6), <code>cellprob_threshold</code> (−1, 0, 1) and <code>flow3d_smooth</code> (0, 1, which smooths the 3D flows and helps with anisotropic data). <em>Reuse network output</em> runs the network once and varies only the mask step (3D). The result is a grid of label maps with the best one highlighted and added to napari, and the score of every combination.</p>
+<p><strong>5. EXPORT.</strong> Writes the Cellpose <em>Segmentation</em> as <code>&lt;image&gt;_segmentation_&lt;date&gt;_&lt;time&gt;.tif</code>; later steps rely on this name. It also writes the centroid CSV if ticked, and the lineage. <em>Add to names</em> puts your word after the version: <code>&lt;image&gt;_segmentation-&lt;word&gt;_&lt;date&gt;_&lt;time&gt;.tif</code>. Then go on to E+.</p>
+<p><strong>6. CELLPOSE TRAINING.</strong> Fine-tunes Cellpose on the crops repaired in E+. The steps are slice preparation, data augmentation, setting up training, the <em>Train</em> button, and the training documentation. See <a href="#fine-tuning">Fine-tuning Cellpose in E</a>.</p>
+<p><strong>Getting a good segmentation.</strong> Some guidelines for the Cellpose settings:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">What you see</th>
+<th style="text-align: left;">What to try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Nuclei missing</td>
+<td style="text-align: left;">Lower <em>CellProb</em> (for example −1 or −2)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Many small fragments</td>
+<td style="text-align: left;">Raise <em>Min Size</em>, or raise <em>CellProb</em></td>
+</tr>
+<tr>
+<td style="text-align: left;">The mask step is slow</td>
+<td style="text-align: left;">Lower <em>Max Iter</em></td>
+</tr>
+<tr>
+<td style="text-align: left;">Out of GPU memory</td>
+<td style="text-align: left;">Turn on the seed cap; lower <em>Batch Size</em></td>
+</tr>
+<tr>
+<td style="text-align: left;">Not sure which thresholds suit your data</td>
+<td style="text-align: left;">Run the grid (part 4) and compare on the same crop</td>
+</tr>
+<tr>
+<td style="text-align: left;">Boundary errors whatever the thresholds</td>
+<td style="text-align: left;">Repair crops in E+ and fine-tune (part 6), then segment again with the new model</td>
+</tr>
+</tbody>
+</table>
+<p>The kinds of boundary error worth repairing are:
+- <em>under-segmentation</em>: two nuclei share one label;
+- <em>over-segmentation</em>: one nucleus has several labels;
+- <em>boundary offset</em>: the label's outline does not follow the nucleus.</p>
+<p>When adjusting thresholds stops helping, fine-tuning is the remedy.</p>
+<hr />
+<p><a id="step-e-plus"></a></p>
+<h3 id="e-review-and-repair-labels">E+ · Review and repair labels</h3>
+<p><code>E+_repair_labels</code> (banner: LABEL REPAIR). Reviews and repairs a nuclei segmentation, on any machine. You refine it, find the labels worth a look, and repair them, in the whole image or crop by crop, here or on the iPad. Then you export the version the next steps start from. The repaired crops train Cellpose in E.</p>
+<p><strong>Reads.</strong>
+- The raw image (<code>.ims</code> / <code>.tif</code> / <code>.h5</code>) and its segmentation (<code>.tif</code> / <code>.h5</code>), usually E's export.
+- E's Cellpose flows of the image (<code>&lt;image&gt;_flows_checkpoint.npz</code> in <code>&lt;data folder&gt;/E_nuclear_segmentation/</code>), when they exist.
+- The rankers saved in <code>X_label_feedback</code>, the iPad batches in the Drive folder, and the crops folder of another machine.</p>
+<p><strong>Writes.</strong>
+- <code>&lt;data folder&gt;/E+_repair_labels/</code> holds the run record only: the load, checks, repair starts, every committed crop, exports, iPad batches, merges and deletions.
+- The exported labels go to <code>&lt;data folder&gt;/E_nuclear_segmentation/</code> (where F looks for them) as <code>&lt;image&gt;_&lt;version&gt;_&lt;date&gt;_&lt;time&gt;.tif</code>, with centroids and lineage.
+- A repaired version saves the labels it was repaired from, once, in <code>&lt;data folder&gt;/label_ledger/</code>. The ranker's scores go there too (<code>&lt;sample&gt;_suspects.csv</code>).
+- Committed crops go to the crops folder shown, by default the repository's <code>results/repair_training_crops</code> (pooled across datasets).
+- iPad batches go to the Drive folder <code>G:/My Drive/MORPHISTO repair</code> (Google Drive for Desktop).</p>
+<p>Each committed crop records its source file, its position in the volume, the machine it was committed on and the dataset's tissue range (the normalization inference applies).</p>
+<p><strong>Environment.</strong> <code>danuser</code>; the SAM2 tools start their own <code>micro-sam2</code> worker on the GPU.</p>
+<p><strong>1. LOAD.</strong> Pick the raw image and its channel, and the segmentation, usually E's export. The voxel size is read from the raw image when it has one. <strong>Load</strong> opens both in napari (<em>Nuclei</em>, <em>Segmentation</em>) and finds E's Cellpose flows of the image. Commits go to the crops folder shown.</p>
+<p><strong>2. REFINE</strong> (optional). Joins labels that Cellpose split into pieces, then grows every label out to its nucleus, by cell probability (E's flows), nuclear stain or both, and never into another label. The result is a new layer, <em>Refined (…)</em>, next to <em>Segmentation</em>; the later parts pick it. Orange rings in the <em>Bridges</em> layer mark the connections that were made. The refine panel is set up again at every load.</p>
+<p><strong>3. REVIEW.</strong> There are two ways to find the labels worth a look. Each puts its list into the <em>Suspects</em> dock in napari:
+- <strong>Previous</strong> / <strong>Next</strong> walk the list. The label under review is outlined in yellow, and the status line says why it is listed.
+- <em>Kind</em> orders the list by one kind of error: <em>split</em>, <em>merge</em>, <em>deleted</em> or <em>reshaped</em>.
+- Every tenth place is a label drawn at random, so a stretch of the list also tells you how many labels are wrong whatever the list prefers.
+- Once the crop repair runs (part 4), <strong>Add to crop selection</strong> puts the label under review into its selection.</p>
+<p>The labels are only read in this part.</p>
+<ol>
+<li><em>Checks.</em> Plots every label's volume on a histogram and lists three kinds of label:
+   - labels below <em>Small</em>: fragments or debris; delete them or merge them into their nucleus (kind <em>deleted</em>);
+   - labels above <em>Large</em>: two or more nuclei as one; split them (kind <em>split</em>);
+   - touching labels whose centres are closer than <em>Duplicates</em>: one nucleus divided between ids; merge them (kind <em>merge</em>).</li>
+</ol>
+<p>The cut-offs start at a quarter and two and a half times the median volume; move them along the histogram. <strong>List</strong> fills the dock.
+2. OPTION <em>Suspects.</em> Uses a ranker trained in <code>X_label_feedback</code> on the corrections of earlier samples. It learned which labels tend to be split, merged, deleted or reshaped. Pick the labels layer (the refined version by default) and a saved model, then click <strong>Score</strong>. The labels are saved as <code>&lt;sample&gt;_E-auto_&lt;hash&gt;.tif</code> in <code>label_ledger</code>, their features are measured (cached, so a second run is quick) and <code>&lt;sample&gt;_suspects.csv</code> is written beside them. A file with the same labels opens with its suspects at the next load.</p>
+<p><strong>4. REPAIR.</strong> Pick the labels layer to repair (the newest is picked: <em>Refined (…)</em> when made, else <em>Segmentation</em>) and the mode, then click <strong>Start repair</strong>.</p>
+<ul>
+<li><strong>Crops (training data)</strong>, the <em>Training Data Generator</em>:
+  1. <strong>Select Mode</strong>: click the masks to repair (click again to deselect), or use <strong>Add to crop selection</strong> from the review dock.
+  2. <strong>Generate Crops</strong>: one 224 × 224 crop per selected mask, with a Z range that includes the touching masks.
+  3. <strong>Open Next Crop</strong>: the crop opens in its own viewer. Repair it with the standard tools, click <strong>Commit</strong>, close the viewer, and repeat.</li>
+<li><strong>Whole image</strong>, the <em>Label Repair</em> tools (reslice, merge, segment, delete, re-label, paint, SAM2): these work in the whole volume, and the edits go into the layer <em>Repaired Segmentation</em>, which you export in part 5. <strong>Preview</strong> + <strong>Commit</strong> also saves a repaired region as a training crop.</li>
+</ul>
+<p>Starting again (another layer or mode) replaces the repair dock.</p>
+<p>Repairing crops for training:
+- <strong>Correct every nucleus in the crop</strong>, not only the one you selected. Training learns from all masks in the crop, so whatever is left wrong is learned as right.
+- Collect crops from several images and regions rather than many from one place.</p>
+<p><strong>5. EXPORT.</strong> The labels version to keep: <em>Segmentation</em>, <em>Refined (…)</em> or <em>Repaired Segmentation</em> (the newest is picked). It is written as <code>&lt;image&gt;_&lt;version&gt;_&lt;date&gt;_&lt;time&gt;.tif</code> into <code>&lt;data folder&gt;/E_nuclear_segmentation/</code>, where F and the later steps look. The export also writes the centroid CSV if ticked, and the lineage. A repaired version saves the labels it was repaired from once in <code>label_ledger</code>. Crop repairs need no export: each <strong>Commit</strong> is saved.</p>
+<p><strong>6. EXPORT FOR iPAD.</strong> Start the crop repair first (part 4, <em>Crops</em>). Under <em>Fill from</em>, choose what fills the batch: the masks selected in napari, the top suspects of these labels, or the corrections of the label ledger. <strong>Export batch</strong> writes their crop windows, sized and placed as <strong>Generate Crops</strong> would, into a new batch in the Drive folder, with the dataset's provenance and tissue range. On the iPad, open the <strong>Nuclei Repair</strong> app. The batch appears in its list; repair with the Pencil, then <strong>Commit</strong> or <strong>Skip</strong> each crop. Commits are written back into the batch's <code>repaired/</code> folder.</p>
+<p><strong>7. IMPORT FROM iPAD.</strong> Lists every batch with its progress on the iPad. <strong>Preview</strong> shows what would be added, and <strong>Import</strong> adds the committed crops to the training crops. Importing only adds, so it is safe to repeat. The exception is a crop committed again on the iPad, which replaces its earlier import; <em>Preview</em> lists such crops.</p>
+<p><strong>8. MERGE CROPS FROM ANOTHER MACHINE.</strong> Run this on the workstation. Copy the crops folder of the other machine over (USB drive or network share, for example to <code>results/incoming/&lt;machine&gt;</code>), choose it under <strong>Merge from</strong>, click <strong>Preview</strong>, then <strong>Merge</strong>:
+- crops not yet here are added, with their sidecar files;
+- identical crops are skipped, so merging a full copy, or merging twice, is harmless;
+- a crop with a known name but different content is reported and left alone;
+- crops unticked on the other machine arrive unticked. The train/test split is not touched; new crops get their side at the next slice preparation in E.</p>
+<p><strong>9. TRAINING CROPS.</strong> <strong>Delete all crops</strong> asks first, then deletes each crop's image, masks, sidecar (<code>_meta.json</code>) and its masks from before the repair. The crop list and the train/test split stay. The notebook warns: the crops are collected over several rounds, so <strong>do not delete them</strong> unless you are completely sure.</p>
+<hr />
+<p><a id="step-f"></a></p>
+<h3 id="f-nuclear-classification">F · Nuclear classification</h3>
+<p><code>F_nuclear_classification</code> (banner: LABEL CLASSIFICATION). Classifies nuclei by the staining of other channels, overlapping the nucleus and/or surrounding it. You annotate examples interactively in napari. The banner links to a page that defines all features (built by <code>scripts/build_classifier_feature_map.py</code>).</p>
+<p><strong>Reads.</strong>
+- The nuclei labels, pre-filled with E's newest export in <code>E_nuclear_segmentation/</code> (this includes E+'s exports).
+- The marker images (TIFF or IMS): a binary cell mask, cell intensities, and the nucleus channel for inspection. Fields left blank get the files and channels of the last load. The voxel size comes from an <code>.ims</code> (editable).
+- <em>Load saved session</em> reads an export's <code>_classifier.joblib</code> or <code>_classification.csv</code>.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/F_nuclear_classification/</code>. Every exported name starts with the sample and the time, <code>&lt;sample&gt;_&lt;YYYYMMDD_HHMM&gt;</code>:
+- <code>_classification.csv</code>: the classification table;
+- <code>_classifier.joblib</code>: the session (model, annotations, predictions, blind test set);
+- <code>_training_pool.json</code>: the training pool for later samples, when nuclei were classified by hand;
+- <code>_tissue_mask.json</code>: the tissue-mask settings, when a mask was applied;
+- <code>_classified_labels.tif</code>: positives 1..N, negatives N+1..M;
+- positive and negative label stacks with the original ids and as centroid spheres, when ticked;
+- <code>_repaired_nuclei.tif</code> with its lineage. G and I take the newest <code>_repaired_nuclei.tif</code> + <code>_classification.csv</code> pair by name.</p>
+<p>Also written: review checkpoints (<code>_checkpoint_*</code>, a cache rewritten by every review cell), and the Cellpose network output of the OPTION in <code>cellpose_network/</code> next to the image (shared with G).</p>
+<p><strong>Workflow.</strong> Load → (Cellpose, tissue mask) → initialize → annotate → train → predict → blind test → iterate → review labels → export.</p>
+<p><strong>1. LOAD DATA</strong>
+- Fill the <code>Ch:</code> fields (see <a href="#channel-fields">Channel fields</a>). Mask and intensity inputs can be combined. A session saved with fewer markers still loads: annotations, predictions and the blind test set carry over, and the next training uses every marker.
+- <strong>Show cells as</strong> sets what a cell is while you annotate and review: its <em>label</em> mask, or a <em>centroid sphere</em> of a given size (easier to judge). Results belong to the label ids either way. The export writes classified labels and, if ticked, classified spheres. What is measured is set in <em>Set up training</em>.
+- OPTION <em>Cellpose cell probability.</em> One Cellpose network pass (cpsam by default) over up to three channels. It adds two markers that the classifier measures like any other:
+  - <code>cp2d_prob[…]</code>: the cell probability, 0–1;
+  - <code>cp2d_flow[…]</code>: the flow convergence, which is high for a nucleus at the centre of a cell, near 0 for one beside a cell, and negative on cell borders.</p>
+<p><em>2D slices</em> runs the network per Z slice; <em>3D</em> runs Cellpose 3D (markers <code>cp3d_…</code>) in tiles sized to the RAM available. Run it before <em>Initialize classifier</em>. Check on the blind test set whether it gains anything: with few annotations, extra features can cost accuracy.
+- OPTION <em>Tissue mask.</em> Classifies only the nuclei of the upper tissue layer. In every XY column the tissue top is where the signal (<code>Ch:</code>, by default the nucleus channel) first exceeds the threshold, counted from the <em>Top</em> side.
+  - The mask reaches <em>Depth</em> µm down from the top and <em>Safety</em> µm up.
+  - <em>Signal blur</em> and <em>Gap bridging</em> keep the top from dropping into dim gaps.
+  - <em>Keep</em>: <em>Depth band</em>; <em>Surface rows</em> (the first rows of nuclei from the surface, counted in 3D, into folds and under overhangs); or <em>Both</em>.
+  - <em>Preview</em> shows a 20 µm XZ slice; <em>Show in napari</em> shows the whole mask.
+  - <em>Apply</em> keeps the nuclei whose centroid lies in the mask, and <em>Remove</em> undoes it. Re-run <em>Initialize classifier</em> after either.</p>
+<p>The export writes each nucleus's <code>surface_row</code> and flags nuclei at gap columns (<code>at_gap</code>) for analyses to leave out.</p>
+<p><strong>2. ANNOTATION, TRAINING, PREDICTION</strong>
+1. <em>Initialize classifier.</em> Opens napari with the markers, the nucleus channel, the nuclei and the point layers.
+2. OPTION <em>Load saved session.</em> Skip it when starting fresh. Option A: a model (<code>.joblib</code>), which restores the classifier for re-prediction. Option B: a classification CSV, which restores the classes only. The newest file of the results folder is filled in; <em>Found</em> lists the others (including sessions of the old notebook version in <code>results/cell_classification</code>).
+3. <em>Annotate.</em> Select the <code>positive_points</code> layer and click on positive cells; select <code>negative_points</code> and click on negative cells. <strong>Q/W</strong> scroll through the Z slices.
+4. <em>Set up training.</em> Run it after placing points; the points become annotations. Choose the region (mask + ring, sphere, or both), the radii and a checkbox per feature and marker. <em>Set as default</em> keeps them. <em>Earlier samples</em> adds the training pools (<code>*_training_pool.json</code>) of other samples, put on this sample's scale.
+5. <em>Run classifier.</em> Trains on the annotations.
+6. <em>Predict and manually correct.</em> Predicts every cell and lists the uncertain ones to check.
+7. <em>Blind test set.</em> Draws random nuclei that the classifier never trains on. Call each one on the marker alone; predictions, points and class layers are hidden meanwhile. Every training then prints balanced accuracy, sensitivity and specificity on these calls, and <em>Show errors</em> steps through the cells the model gets wrong. The calls also count as annotations and are saved with the session.
+8. <em>Iterate.</em> Add corrections and re-run <em>Set up training</em>, <em>Run classifier</em> and <em>Predict</em>.</p>
+<p><strong>3. LABEL REVIEW</strong>
+1. <em>Duplicate labels.</em> Touching labels whose centroids are closer than <code>max_distance_um</code> form a group. A group of one class (or all unclassified) is merged into its largest label. Mixed groups go to the <em>Duplicate Label Review</em> panel: merge as positive or negative, keep separate with classes, or delete.
+2. <em>Touching labels.</em> Review of touching labels.
+3. <em>Shape review.</em> Labels below a sphericity threshold, one by one: keep, delete, or split (by watershed from eroded seeds) when nuclei are fused.
+4. <em>Size filter.</em> Measures the volumes; set <em>Min vol</em> / <em>Max vol</em> (µm³) per class, preview, then delete.
+5. <em>"Last round…".</em> Positive (red) and negative (grey) in separate layers. Pick a label with napari's picker, then click <em>To Negative</em> or <em>To Positive</em>. This moves the point too, so <em>Set up training</em> keeps the new class.</p>
+<p><strong>4. EXPORT.</strong> Tick the options, then click <em>Export</em>. <em>Add to names</em> puts your word before the suffix, so G and I still find the pair.</p>
+<blockquote>
+<p><strong>Note.</strong> The export first deletes the nuclei left unclassified, in place, from the napari <code>nuclei</code> layer too. The classifier forgets them and the lineage records their ids. Export once the review is done.</p>
+</blockquote>
+<hr />
+<p><a id="step-g"></a></p>
+<h3 id="g-cell-segmentation">G · Cell segmentation</h3>
+<p><code>G_cell_segmentation</code> (banner: WHOLE CELL SEGMENTATION). Finds the whole cell around each classified nucleus. A watershed floods from the nuclei (or from spheres at their centres) through the cell mask, on a signal you choose and preview on a crop: Cellpose flows, membrane, cytoplasm, edges, or the distance alone. You then review the cells (small and large labels; nuclei re-classified, split or added in the <em>Seeds</em> box), find their protrusion dots, and export everything for H and I.</p>
+<p><strong>Reads.</strong>
+- The nuclei labels and classification: the newest of G's own and F's exports in the workspace (pre-filled), else those of the last load.
+- The <code>.ims</code> with the intensity, cell-mask and nuclei channels.
+- <em>Resume or reload</em> reads G's exported cells (<code>…_mac-labels.tif</code>) back in.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/G_cell_segmentation/</code>: the export (cells and their features, the nuclei with their classes and edits, the protrusion dots) and the <em>Dots</em> box's decisions (<code>&lt;image&gt;_dot_labels.csv</code>, saved as you go). The Cellpose output is a cache next to the image (<code>cellpose_network/</code>, shared with F), replaced when its settings change.</p>
+<p><strong>1. LOAD DATA</strong>
+- Inputs:
+  - the latest repaired nuclei labels (<code>.tif</code>) and the classification (<code>.csv</code>);
+  - the <code>.ims</code> file, with the intensity (a channel, or an expression such as <code>c0+c2+c3</code>) and the cell mask (a mask channel as it is, or channels or an expression thresholded by Otsu, Li, triangle, Yen or a manual value);
+  - <em>Seeds</em>: the classified nuclei masks, or spheres at their centroids (size in µm).
+- Run <em>Load Data</em> and <em>Visualize</em>. Then choose the cell mask by eye in napari's <em>Cell mask</em> panel, which shows every threshold method with its level and share of the volume; click one to draw it. Run the next cell to use it, and run it again after choosing another.
+- <em>Seeds and nuclei.</em> napari's <code>seeds</code> layer holds a point per nucleus: red positive, grey negative, blue unclassified. Select points (or click a nucleus or its cell), then use the <em>Seeds</em> box:
+  - <strong>Positive</strong>, <strong>Negative</strong>, <strong>Delete</strong>, <strong>Split</strong> (place the centres, give each a class, <em>Apply split</em>) and <strong>Undo</strong>;
+  - drag points to move seeds;
+  - add points for seeds without a nucleus (yellow), then <em>Apply seeds</em>; <em>Reset</em> drops those.</p>
+<p>The nuclei and their classes change with these edits, and the export writes them. Re-running <em>Load Data</em> drops the edits.
+- OPTION <em>Tissue mask.</em> F's tissue mask, starting from the settings of F's run when F recorded them next to the classification (<code>&lt;stem&gt;_tissue_mask.json</code>), else from F's defaults. <em>Set as default</em> in either notebook sets both. <em>Apply</em> hands the mask to the watershed, which then floods only inside it, so cells are cut sharply where it ends. <em>Remove</em> lifts it.</p>
+<p><strong>2. CELL SEGMENTATION</strong>
+1. <em>Signals and preview on crop.</em>
+   - Set a crop in napari, tick the signals to compute and click <em>Calculate for crop</em>. Each signal becomes a <code>crop: …</code> layer to compare. Computed signals are kept: tick more and calculate again.
+   - In the watershed settings, choose the signal and its weights; the <code>crop: landscape</code> layer follows them.
+   - <em>Preview on crop</em> floods the crop from the seeds (<code>crop: preview</code>) and lists the result. Come back and change the signal or the weights as often as you like.
+   - Re-running the settings cell resets the settings to the saved defaults.
+2. <em>Full volume segmentation.</em>
+   - <em>Run Cellpose on full volume</em>, only for the <em>Cellpose flow</em> signal.
+   - Save its output for reuse.
+   - <em>Compute distance transform &amp; watershed landscape</em> (run once).
+   - <em>Run watershed</em>. Re-run it freely with other settings; with <em>No loops</em>, no cell closes a loop around an obstacle.</p>
+<p><strong>3. REVIEW</strong>
+1. <em>Resume or reload.</em> Run this before the review steps. If the segmentation is still in memory, it does nothing. Otherwise it loads one from disk; the newest cells and nuclei are pre-filled.
+2. <em>Small labels.</em> Merge fragments into their neighbours, or re-segment the boundary.
+3. <em>Large labels.</em> Labels above a volume percentile, often fused cells or artefacts: split or delete them, create a nucleus, or rescue a negative nucleus.</p>
+<p>The review cells free the memory of finished segmentation stages. If one freed the Cellpose output, re-run the Cellpose cell before you segment the full volume again.</p>
+<p><strong>4. PROTRUSION DOTS.</strong> The 3–4 µm peaks of a channel (LYVE1) at the tips of protrusions, decided by you in the <strong>Dots</strong> box that docks on the right of napari:
+1. <strong>Find candidates</strong>.
+2. Zoom to a field and click <strong>Label this view</strong>. Mark each orange ring <em>Dot</em> or <em>Not a dot</em>. Tick <em>blind test</em> for one view, so the classifier is scored honestly.
+3. <strong>Train</strong>.
+4. <strong>Most uncertain</strong>, then <strong>Train</strong> again, until the blind score holds.</p>
+<p>Decisions are saved as you go and come back next time. The dots are assigned to the cells at export.</p>
+<p><strong>5. EXTRACT BASIC FEATURES.</strong> A look at the cells' features before the export, which measures them again as it writes.</p>
+<p><strong>6. EXPORT.</strong> Everything is written into the results folder as it is at the click:
+- the cells, <code>&lt;image&gt;_mac-labels.tif</code> (read by H, I and J), and their features, <code>&lt;image&gt;_mac-features.csv</code>;
+- the nuclei with their classes as edited here, plus a log of the edits: <code>&lt;image&gt;_&lt;time&gt;_repaired_nuclei.tif</code>, <code>_classification.csv</code> and <code>_review_log.csv</code>. They are in F's format, and <em>Load data</em> offers them next time;
+- if ticked, the protrusion dots: <code>_dots.csv</code>, <code>_cell_dots.csv</code> (read by I) and <code>_dot_pool.json</code>.</p>
+<p><em>Add to names</em> puts your word before those endings.</p>
+<hr />
+<p><a id="step-h"></a></p>
+<h3 id="h-morphology-analysis">H · Morphology analysis</h3>
+<p><code>H_morphology_analysis_v2</code> (banner: MORPHOLOGY ANALYSIS v2) is the morphology notebook on the landing page. It finds shape phenotypes of the cells G segmented. Shape features and a 3D autoencoder give every cell a profile. The profiles form a continuum, whose axes (<em>shape modes</em>) and corners (<em>archetypes</em>) are mapped back into the tissue and compared with the markers of the image.</p>
+<p><strong>Reads.</strong>
+- G's newest cell labels (<code>G_cell_segmentation/&lt;image&gt;_mac-labels.tif</code>) and its per-cell table (<code>_mac-features.csv</code>: cell and nuclear volume, N/C ratio, joined by label id).
+- The image the cells were segmented on (<code>&lt;image&gt;.ims</code>), which gives the voxel size (the labels carry none) and the markers. These are pre-filled from the workspace.
+- On demand: a saved v2 analysis (<code>.h5ad</code>, <em>Resume</em>), a saved autoencoder (<em>Frozen model</em>), a shape space (<code>.pt</code>: <em>Frozen archetypes</em>, <em>Number corners after</em>), and structure masks.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/H_morphology_analysis_v2/</code>:
+- plots (<code>plots/</code>, time-stamped);
+- the shape space of every archetype fit, <code>shape_space_&lt;date&gt;_&lt;time&gt;.pt</code>;
+- the rotating gallery (a time-stamped GIF);
+- the export: <code>cell_morphology_results.csv</code> and <code>morphology_analysis.h5ad</code>, feature tables, models, and the archetype test and enrichment tables, archetype, cluster and hotspot volumes.</p>
+<p><strong>What v2 does differently</strong>, in short:
+- The shape embedding holds shape only. <em>Form</em> (elongation, flatness, sphericity, solidity) replaces the orientation and polarity groups. Pose (how the long axis lies) and tissue polarity are kept as separate variables.
+- Curvature, SPHARM and 3D Zernike invariants do not depend on position, rotation or size. The SPHARM misfit flags cells that are not star-shaped.
+- Apico-basal polarity is read along each cell's local tissue normal (volume balance, base and apex breadth, taper, tilt, nucleus height). It stays out of the shape embedding.
+- The autoencoder sees each cell turned into its own principal axes, reports the loss of held-out cells, and can be saved and applied frozen to other datasets.
+- The shapes form a continuum, not types. Inference runs on continuous coordinates: shape modes, archetypes, tissue coordinates, correlation length. Clusters are kept as exploratory bins only.</p>
+<p><strong>1. LOAD DATA</strong>
+- <em>Cells</em> and <em>Image</em>: see <em>Reads</em>. <em>Voxel (µm)</em> fills in from the image and says where its values come from; type them only for an image without a voxel size.
+- <em>Several datasets</em> (Options): the cells of several label files analysed together, their ids prefixed with the dataset names.
+- OPTION <em>Resume a saved analysis</em>: reload the features, embeddings and clusters of an earlier run (<code>.h5ad</code>) instead of computing them, then continue with any step after SHAPE FEATURES.</p>
+<p><strong>2. SHAPE FEATURES</strong>
+1. <em>Preprocessing.</em> Resamples every cell mask to cubic voxels of <em>Target Spacing</em> µm (an image may step 2 µm in Z but about 0.46 µm in XY), so shapes are measured in µm, not in voxels. <em>Smoothing Sigma</em> smooths the masks before surface meshes are made. A re-run starts again from the masks as loaded.
+2. <em>Morphology features.</em> Tick the groups:
+   - spectral (Laplace-Beltrami eigenvalues, the "shape DNA"; <em>N Eigenvalues</em>, <em>Normalization</em>);
+   - curvature;
+   - Zernike moments (<em>Zernike Order</em>);
+   - form, pose and polarity (<em>Tissue surface at</em>, <em>Layer fit</em>, <em>Nuclei labels</em>);
+   - SPHARM (<em>SPHARM degree</em>);
+   - optionally fractal dimension and processes (thickness spectrum, skeleton).</p>
+<p><em>Nuclei labels</em> (polarity, and later the packing territories and nucleus offsets): left blank, it takes the nuclei G exported with the cell labels (the newest <code>&lt;image&gt;_&lt;time&gt;_repaired_nuclei.tif</code> beside them). Browse only to use other nuclei.
+3. <em>3D autoencoder.</em> Either trains on the cells turned into their principal axes, or applies a saved model frozen (<em>Frozen model</em>). During training a share of the cells is held out, and the weights of the epoch with the lowest held-out loss are kept. A reshuffle cell shows example reconstructions.</p>
+<p><strong>3. EMBEDDING, SHAPE MODES, CLUSTERS AND ARCHETYPES</strong>
+1. <em>Dimensionality reduction.</em> PCA and UMAP of the shape groups ticked. Each group is standardised, reduced to 10 PCs and scaled, so every group weighs alike whatever its number of columns. Seeds are fixed, so the same data and parameters give the same embedding.
+2. <em>Shape modes.</em> The main axes of the embedding: how much variance each carries, what it means (its Spearman r with the named descriptors), and what it looks like (real cells along it, face on and side on). Set <em>Shape modes</em> and <em>Cells per mode</em>.
+3. <em>Clusters (exploratory).</em> Cluster discovery (multi-seed stability, silhouette), views by autoencoder, explicit features or combined, concordant cells, and feature importance. The clusters bin the continuum for display. They are not cell types, and tests between them are tests between arbitrary cuts.
+4. <em>Overview.</em> Every view of the clusters and the main shape measures on the UMAP.
+5. <em>Archetypes.</em> Pareto task inference (Hart et al. 2015; Adler et al. 2019).
+   - For m archetypes a polytope is fitted in the first m − 1 shape modes and tested against the same cells shuffled mode by mode. The fewest archetypes that beat the shuffles (p ≤ 0.05) are used, unless <em>Use</em> names a number.
+   - The <em>Specialists</em> share of cells nearest each corner are its <strong>specialists</strong>; the rest are <strong>mixed</strong>. Every cell's mixture of the corners (weights summing to 1) goes into the results.
+   - <strong>Frozen archetypes</strong> compare animals: fit once on cells pooled from all animals (load several datasets together), then give the saved <code>shape_space_….pt</code> for each animal. Its cells are placed in the reference's shape modes and read against the same corners.</p>
+<p><strong>4. ARCHETYPES AND CLUSTERS IN NAPARI</strong>
+1. <em>Active view.</em> Sets the groups every later step uses: the archetype specialists (the default; C1..Cm are the cells nearest A1..Am, C0 the mixed cells), or a clustering (combined, autoencoder only, explicit only).
+2. <em>UMAP selector.</em> Lasso cells on the UMAP to see them in the tissue; <em>Save</em> turns a selection into a subpopulation.
+3. <em>Subpopulation.</em> Restricts the tissue steps to a saved subpopulation.</p>
+<p><strong>5. TISSUE ORGANISATION</strong>
+1. <em>Neighbourhood enrichment</em> (exploratory): a z-score heatmap of whether cells of one group neighbour cells of another more (red) or less (blue) than chance.
+2. <em>Spatial gradients</em>: how fast the shape features change from a cell to its neighbours.
+3. <em>Morphology hotspots</em> (method <em>local_clustering</em> is best here). Then <em>Archetype hotspots</em> (Getis-Ord Gi<em> of each archetype weight, with false discovery rate), and </em>Unusual for where they sit<em>: every cell against the median shape of its 30 nearest cells. Clustered anomalies are candidate local events; isolated ones are candidate segmentation errors to check in napari. A bias check then asks whether the UMAP follows the tissue axes or the cells' pose. Check depth (Z) before reading such a link as biology.
+4. </em>Anatomical proximity<em>: binary masks of structures (vessels, nerves; a <code>.tif</code> mask or an <code>.ims</code> channel or expression with a threshold, 0 = Otsu), tested by distance transform and permutation.
+5. </em>Tissue coordinates<em>: depth below the local tissue surface, nearest-neighbour distance and gap, local density (</em>Density radius<em>), and image coordinates (which describe the acquisition, not the tissue). </em>Shape and position<em> tells how much of each shape axis position predicts.
+6. </em>Contacts and coverage<em>: contact fraction, partners, and the exposure of the apical, lateral and basal surface. Read these with care: watershed lines count as contact, Z faces are coarse at 2 µm planes, and touching cells share marker signal at their contact.
+7. </em>Packing<em>: each layer cell's territory (a Voronoi region seeded with the nuclei, clipped to the tissue footprint) against the cell's own footprint, by area, orientation and elongation. This gives each shape value a </em>packed<em> and an </em>intrinsic<em> part.
+8. </em>Shape and position<em>: random forests from tissue coordinates to shape axes, in spatial-block folds.
+9. </em>Correlation length<em>: over what distance cells resemble each other in each shape axis. A few cell diameters points to local signals; hundreds of µm to a tissue-scale gradient.
+10. </em>Layers in napari*: active view, concordance, hotspots, one weight layer per archetype, distances and gradients over the cell labels.</p>
+<p><strong>6. MARKER INTENSITY</strong>
+1. <em>Intensity per cell</em>: one entry of the channel field per marker (<code>0, 3, c0+c2</code>); the image loaded above and all its channels are pre-filled.
+2. <em>Marker position in the cell</em>: where each marker sits along the tissue normal and sideways, and its shell against its core, with controls for depth and chromatic offset.
+3. <em>Intensity gating</em>: negative, low and high per channel.
+4. <em>Intensity and shape</em>: Spearman correlations (Bonferroni).
+5. <em>Intensity per group</em> (exploratory): Kruskal-Wallis with Dunn's post-hoc test, plus violin plots.
+6. <em>Shape → marker prediction</em>: does shape predict a marker beyond where the cell sits and how large it is? Random forests in spatial tiles (<em>block_um</em>), against a size + depth baseline, with a <em>beyond position</em> table. <em>Packed or intrinsic</em> asks which part of shape carries the marker.</p>
+<p><strong>7. WHAT SETS THE ARCHETYPES APART.</strong> Each archetype's specialists against all other cells, cell by cell and within spatial tiles. The difference is given as the difference of medians in IQR. The notebook says replication across animals decides.</p>
+<p><strong>8. REPRESENTATIVE CELLS.</strong> The most typical cell of every group, drawn on the UMAP, and a rotating 3D gallery (a GIF in the results folder).</p>
+<p><strong>9. EXPORT.</strong>
+- Always: the results table (<code>cell_morphology_results.csv</code>) and the analysis (<code>morphology_analysis.h5ad</code>, used by <em>Resume</em> and by J).
+- As ticked: the feature tables, PCA and UMAP coordinates and models (the autoencoder with its grid size and alignment, for <em>Frozen model</em> use on other datasets).
+- From the steps that ran: the archetype test and enrichment tables, and the archetype, cluster, concordance and hotspot volumes (<code>.tif</code>; cluster labels C0 = 1, C1 = 2, …; grey-value versions C0 = 5, C1 = 10, …) and the tissue tables.</p>
+<p><strong>Choosing the settings.</strong> These hold for both versions of H:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Setting</th>
+<th style="text-align: left;">Raising it</th>
+<th style="text-align: left;">Lowering it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Target Spacing (µm)</td>
+<td style="text-align: left;">coarser, faster</td>
+<td style="text-align: left;">finer, slower</td>
+</tr>
+<tr>
+<td style="text-align: left;">Smoothing Sigma</td>
+<td style="text-align: left;">rounder shapes, less noise</td>
+<td style="text-align: left;">more surface detail and noise (0 = none)</td>
+</tr>
+<tr>
+<td style="text-align: left;">N Eigenvalues</td>
+<td style="text-align: left;">finer surface detail, slower, may include noise</td>
+<td style="text-align: left;">gross shape only, faster</td>
+</tr>
+<tr>
+<td style="text-align: left;">Zernike Order</td>
+<td style="text-align: left;">more coefficients, finer detail</td>
+<td style="text-align: left;">fewer, coarser</td>
+</tr>
+<tr>
+<td style="text-align: left;">SPHARM degree</td>
+<td style="text-align: left;">finer features, may fit noise</td>
+<td style="text-align: left;">smoother approximation</td>
+</tr>
+<tr>
+<td style="text-align: left;">Latent Dim</td>
+<td style="text-align: left;">more detail, risk of overfitting</td>
+<td style="text-align: left;">stronger compression, coarser groupings</td>
+</tr>
+<tr>
+<td style="text-align: left;">Epochs</td>
+<td style="text-align: left;">better fit while the loss still falls</td>
+<td style="text-align: left;">faster, may underfit</td>
+</tr>
+<tr>
+<td style="text-align: left;">Batch Size</td>
+<td style="text-align: left;">smoother training, more GPU memory</td>
+<td style="text-align: left;">less memory, noisier</td>
+</tr>
+<tr>
+<td style="text-align: left;">Learning Rate</td>
+<td style="text-align: left;">faster, may become unstable</td>
+<td style="text-align: left;">slower, more stable</td>
+</tr>
+<tr>
+<td style="text-align: left;">PCA Components</td>
+<td style="text-align: left;">keeps more variance (and noise)</td>
+<td style="text-align: left;">more compression</td>
+</tr>
+<tr>
+<td style="text-align: left;">UMAP Neighbors</td>
+<td style="text-align: left;">global structure, may merge groups</td>
+<td style="text-align: left;">local structure, may fragment</td>
+</tr>
+<tr>
+<td style="text-align: left;">UMAP Min Dist</td>
+<td style="text-align: left;">spread-out, continuous embedding</td>
+<td style="text-align: left;">tight clumps</td>
+</tr>
+<tr>
+<td style="text-align: left;">Resolution (Leiden)</td>
+<td style="text-align: left;">more, smaller clusters</td>
+<td style="text-align: left;">fewer, larger clusters</td>
+</tr>
+</tbody>
+</table>
+<p>Notes on the settings:
+- Spectral <em>Normalization</em> by area makes the eigenvalues independent of cell size; <em>None</em> keeps size in them.
+- Autoencoder training: if the loss oscillates wildly, lower the learning rate. If it falls very slowly, raise it. If the held-out loss rises while the training loss falls, the model is overfitting: use fewer epochs or a smaller latent dimension.
+- Clustering methods: Leiden (default), HDBSCAN, k-means, Louvain, hierarchical and GMM. HDBSCAN labels cells that fit no cluster −1 (noise).</p>
+<p><strong>H v1</strong> (<code>H_morphology_analysis</code>, off the landing page). It follows the same steps up to the clusters: preprocessing; spectral, curvature, Zernike, SPHARM and orientation features; the 3D autoencoder; PCA, UMAP and Leiden clusters (autoencoder, explicit and combined views); tissue organisation; marker intensity, with a cross-modal prediction in random 5-fold cross-validation. It has no archetypes, and its clusters are the groups of every later step. Its results go to <code>&lt;data folder&gt;/H_morphology_analysis/</code>. I pre-fills its morphology results from this folder (see <a href="#step-i">I</a>); J pre-fills the newest <code>.h5ad</code> of either version.</p>
+<hr />
+<p><a id="step-i"></a></p>
+<h3 id="i-cytometry-analysis">I · Cytometry analysis</h3>
+<p><code>I_cytometry_analysis</code>. Puts every classified nucleus of a sample in one table: shape, position, the intensities of every channel in nucleus, cytoplasm and cell, F's classification and H's results. You explore it as in FlowJo. Gates on dot plots make named, nested populations that light up in the tissue, and regions drawn or cells picked in the tissue make populations too.</p>
+<p><strong>Reads.</strong>
+- The IMS image.
+- The newest nuclei + classification of G (or F), with G's cells and dots and H's results. These are pre-filled from the workspace, else the files of the last load.
+- Optionally a saved session (<code>…_session.json</code>), which fills in the rest.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/I_cytometry_analysis/</code>: the measures (reused while the inputs stay the same) and the export.</p>
+<p><strong>1. LOAD DATA.</strong>
+- Inputs:
+  - <em>Session</em> (optional);
+  - <em>IMS file</em>;
+  - <em>Nuclei labels</em> (<code>…_repaired_nuclei.tif</code>) and <em>Nuclei label classification</em> (<code>…_classification.csv</code>);
+  - <em>Cell labels</em> (<code>…_mac-labels.tif</code>, from G);
+  - the morphology results (<code>cell_morphology_results.csv</code>, from H, optional);
+  - <em>Dots</em> (<code>…_cell_dots.csv</code>, from G's Dots box, optional).
+- The load reads the channel names and voxel size from the IMS file. Nuclei and cells must come from the same export: if cells have ids that no nucleus has, the load stops.
+- The next cell shows the channels at full resolution in napari; the measures read them from there.</p>
+<p>The morphology field is pre-filled with the newest <code>cell_morphology_results.csv</code> of H or H v2 in the workspace.</p>
+<p><strong>2. COMPILE</strong>
+1. <em>Nucleus mask.</em> The nuclear channel (Hoechst or DAPI, found by name) above a threshold, combined with the nuclei labels. It shows where nuclei are even where a label has a defect. Choose the threshold by eye in the <em>Nucleus mask</em> box, which shows every method with its level and share of the volume; <em>Manual value</em> takes your own. If no channel is named Hoechst or DAPI, type the nuclear channel in the box.
+2. <em>Measure.</em> Nuclei are first repaired from the mask (a dropped plane between two planes of a nucleus; mask voxels within 1 µm in the plane). Then, for each nucleus and its cell, it measures shape, position and 15 intensity measures of every channel, in the nucleus, the cytoplasm (cell minus every nucleus) and the cell. The measures are saved and reused while labels, IMS file, voxel size and mask stay the same.
+3. <em>Table.</em> One row per nucleus: class, position, shape, intensities, F's classifier columns and H's results.</p>
+<p><strong>3. GATING.</strong> The gating box docks on the right of napari, in place of the <em>Nucleus mask</em> box.
+- <em>The population tree.</em> <em>All nuclei</em> and, below it, <em>Has cell</em>, where both plots start. The tick decides whether a population is shown in the tissue. <em>Rename</em>, <em>Colour</em>, <em>Delete</em> and <em>Combine</em> edit populations.
+- <em>Two plots.</em> Each has a population, a dot plot or histogram, X / Y columns, scale, dot size, opacity, density and square axes.
+- <em>Gates.</em> Polygon, Rectangle, Ellipse and Quadrant on dot plots; Range on histograms.
+- <em>Tissue tools.</em> Populations are shown on the labels or on a sphere per nucleus. <em>Region</em> and <em>Pick</em> make populations from the tissue. Gates and images can be saved from the box.
+- Click a dot, or a cell in the tissue: the cell is outlined in the tissue and its dot is ringed in both plots. <em>Unselect</em>, or a click on empty tissue, clears it. <em>Reset view</em> undoes a zoom.</p>
+<p>Re-running the gating cell starts without gates; <em>Load gates</em> brings them back.</p>
+<p><strong>Coming back later.</strong> <em>Save session</em> in the gating box (the export writes one too) keeps the inputs, nucleus mask, populations, plots, tissue view and napari's display. Choose it under <em>Session</em> in LOAD DATA and run the cells: the measures are reused, and the rest comes back as it was.</p>
+<p><strong>4. EXPORT.</strong> Written with the image name and time as prefix:
+- the table with a column per population (<code>pop_&lt;name&gt;</code>);
+- the gates;
+- a summary per population;
+- the session.</p>
+<hr />
+<p><a id="step-j"></a></p>
+<h3 id="j-comparative-analysis">J · Comparative analysis</h3>
+<p><code>J_comparative_analysis</code> (<em>under construction</em>). Compares morphology phenotypes across experimental conditions. It trains a classifier on a reference sample's morphology groups, classifies the cells of a test condition with it, and compares the two.</p>
+<p><strong>Reads.</strong>
+- The reference: H's analysis (the newest <code>morphology_analysis.h5ad</code> of H v1 or v2 in the workspace) and the 3D cell labels it was made from (G's newest <code>…_mac-labels.tif</code>). These are pre-filled, else the files of the last load.
+- The test condition's label volume(s).
+- Optionally, a classifier saved earlier and further reference samples.</p>
+<p><strong>Writes.</strong> <code>&lt;data folder&gt;/J_comparative_analysis/</code>: the classifier after training, the export, and the plots of every step (<code>plots/</code>, time-stamped).</p>
+<p><strong>1. LOAD DATA.</strong> Loads the reference analysis (features, embeddings, clusters) and the 3D labels the classifier learns from.</p>
+<p><strong>2. CLASSIFIER TRAINING.</strong> Trains a conditional autoencoder to recognize the reference's morphology groups.
+1. <em>Labels and training parameters.</em>
+   - <em>Label source</em>: <em>clustering</em> (the reference's clusters), <em>metadata</em> (a column of its table, <em>Metadata column</em>) or <em>file</em> (a CSV with <code>label_id</code> and class columns).
+   - <em>Training epochs</em>, <em>Batch size</em>, <em>Learning rate</em> and <em>Anomaly threshold</em> (percentile: lower flags more cells as anomalies, 99 only the extremes).</p>
+<p>Or tick <em>Load existing classifier</em> (the newest <code>classifier_checkpoint*.pt</code> of the results folder is pre-filled) to load one instead of training.
+2. <em>Train.</em> Every run trains a new classifier on a 70 / 15 / 15 % split. It classifies every reference cell (training curve, confusion matrix, confidence, anomalies) and saves <code>classifier_checkpoint.pt</code> (complete: load it in step 1 next time), <code>classifier_model.pth</code> and <code>class_mapping.pkl</code>, asking before it replaces saved ones. During training, the best epoch's weights are kept in <code>conditional_autoencoder_best.pth</code> (rewritten by every training).
+3. OPTION <em>Expand reference.</em> Adds more reference samples (their label TIFs) to make the classifier more robust. Each is classified with the first classifier, pooled, and the classifier is retrained and saved as <code>classifier_model_pooled.pth</code>. Skip this with one reference sample.
+4. OPTION <em>Save the classifier.</em> A complete checkpoint of the classifier as it is now; after <em>Expand reference</em>, the pooled one.</p>
+<p><strong>3. CONDITION COMPARISON</strong>
+1. <em>Test data.</em> The test condition's 3D label volume(s) (<code>.tif</code>; <code>.npy</code> and <code>.ims</code> work too): <em>Add Files</em>. Several files are stacked into one test set.
+2. <em>Classify.</em> Each reference and test cell is cut out, resized to 64³ as in training, embedded and classified. The result is the share of every class in both conditions.</p>
+<p><strong>4. ANALYSIS.</strong> Run these steps in order; each one skips if its data are missing.
+1. <em>Comparison data</em>: counts and shares per class, a chi-square test over all classes, and a Fisher exact test per class.
+2. <em>Phenotype distribution</em>.
+3. <em>UMAP embedding comparison</em>: both conditions together.
+4. <em>Cluster overlap diagnostics</em>: whether each test cell's nearest reference neighbours belong to the same cluster. High overlap means the classifier places test cells among similar reference cells.
+5. <em>De novo re-clustering</em>: pools reference and test and clusters from scratch, to see whether the test condition brings genuinely new phenotypes.
+6. <em>Statistical tests</em>: per-class detail.
+7. <em>Enrichment analysis</em>: which phenotypes are enriched or depleted in the test condition.
+8. <em>3D shape gallery</em>: rotating shapes, reference against test. Its settings start from J's own defaults, else from H's rotating gallery.
+9. <em>Shape diversity panel</em> (static thumbnails).
+10. <em>Summary plots</em>.</p>
+<p><strong>5. EXPORT.</strong> Tick what to write:
+- <code>classification_results.csv</code>;
+- <code>reference_with_classification.h5ad</code>;
+- <code>comparison_summary.csv</code> and <code>comparison_detailed.csv</code>;
+- <code>comparison_shapes_rotating.gif</code>;
+- the summary figures (PNG, 300 dpi).</p>
+<p>The classifier itself is saved in part 2.</p>
+<hr />
+<p><a id="training"></a></p>
+<h2 id="5-training-data-and-models">5. Training data and models</h2>
+<p>Cellpose gets better on your tissue when it is fine-tuned on nuclei you repaired. Your corrections also teach a ranker which labels to look at first. This material is pooled across datasets and kept in the repository's <code>results/</code> folder, not in a data folder.</p>
+<p><a id="repair-crops"></a></p>
+<h3 id="repair-crops">Repair crops</h3>
+<ul>
+<li><strong>Where they come from.</strong> E+ produces them in three ways:</li>
+<li>committing a crop in <em>Crops (training data)</em> mode;</li>
+<li><em>Preview</em> + <em>Commit</em> in <em>Whole image</em> mode;</li>
+<li>importing crops committed on the iPad.</li>
+</ul>
+<p>Crops from other machines arrive through <em>Merge</em>.
+- <strong>Where they go.</strong> <code>results/repair_training_crops</code> (the crops folder shown in E+). Each crop has a <code>_meta.json</code> sidecar with its source file, position in the volume, machine and the dataset's tissue range.
+- <strong>Kept next to the crops.</strong> <code>excluded_crops.json</code> (crops you unticked in E's slice preparation), <code>crop_split.json</code> (the fixed train/test split) and <code>cellpose_training/</code> (scratch slices, made again by every training run).
+- <strong>Do not delete them</strong> unless you are sure (E+ part 9). They are collected over several rounds.</p>
+<p><a id="ipad"></a></p>
+<h3 id="ipad-batches">iPad batches</h3>
+<ol>
+<li>In E+, start the crop repair (<em>Crops</em>), choose what fills the batch (<em>Fill from</em>: masks selected in napari, the top suspects, or the corrections in the label ledger) and click <strong>Export batch</strong>. The batch goes to <code>G:/My Drive/MORPHISTO repair</code> (Google Drive for Desktop).</li>
+<li>On the iPad, open <strong>Nuclei Repair</strong>. The batch appears in its list. Repair each crop with the Apple Pencil, then <strong>Commit</strong> or <strong>Skip</strong> it. Commits are written into the batch's <code>repaired/</code> folder.</li>
+<li>Back in E+, <em>IMPORT FROM iPAD</em> lists each batch with its progress. <strong>Preview</strong>, then <strong>Import</strong>. Importing only adds crops (safe to repeat), except that a crop committed again on the iPad replaces its earlier import.</li>
+</ol>
+<p><a id="fine-tuning"></a></p>
+<h3 id="fine-tuning-cellpose-in-e">Fine-tuning Cellpose in E</h3>
+<p>Cellpose-SAM is a 2D network; it segments 3D volumes plane by plane and stitches the planes. Training therefore uses 2D slices prepared from the 3D repair crops. In E, part 6:</p>
+<ol>
+<li><strong>Slice preparation.</strong>
+   - Well-spaced XY planes are taken from each crop, from the centre outwards, spaced by <em>Z spacing</em>.
+   - Slices with fewer than <em>Min masks</em> objects are skipped, and labels smaller than 16 px are dropped.
+   - The crop list groups the crops by source, with their intensity, and flags suspicious ones. Untick bad data to keep it out of training. <em>view</em> shows every Z plane of a crop as Cellpose will see it, framed green where the plane is used.
+   - <em>Test split</em> sets the share held out for testing. The split is made per crop, before slicing, and saved in <code>crop_split.json</code>: a crop keeps its side from run to run, so test scores of different runs are measured on the same held-out crops. Crops showing the same tissue stay on one side.
+   - <em>Clear Training Slices</em> deletes the scratch slices without asking; the crops stay.</li>
+<li><strong>Data augmentation</strong> (optional). Elastic augmentation (<em>Alpha</em>, <em>Sigma</em>, <em>Preview Augmentation</em>) adds the planes that <em>Z spacing</em> skips, elastically deformed. Test crops are never augmented. Each epoch Cellpose also rotates, scales, flips and crops every sample on the fly.</li>
+<li><strong>Set up training.</strong>
+   - <em>Epochs</em>, <em>Learn rate</em> (1e-5 recommended), <em>Images/epoch</em>, <em>Checkpoint every</em> (keeps the checkpoint with the best test F1; 0 keeps the final model), <em>Weight decay</em> (0.1), <em>Batch size</em> and <em>Auto-scale LR with batch size</em>.
+   - <em>Base model</em>: a pretrained Cellpose-SAM or Cellpose-DINO variant, or <em>Custom model</em> to continue training one of yours.
+   - <em>Normalization</em>: <em>Per-source range</em> (the default; each crop is normalized with the tissue range of the volume it came from, so a nucleus looks the same in training as in the volume being segmented), per-slice, or one fixed range.</li>
+<li><strong>Run training.</strong> Running the cell only shows the <strong>Train</strong> button; training starts on the click, so <em>Run All</em> never starts one by accident. Afterwards it prints the held-out test scores, baseline against fine-tuned (precision, recall, F1, IoU), and whether fine-tuning improved F1.</li>
+<li><strong>Training documentation.</strong> Every <em>Train</em> click is recorded in <code>results/repair_model/runs/&lt;model&gt;/</code>:
+   - <code>log.txt</code>: everything the run printed, plus Cellpose's epoch log;
+   - <code>run.json</code>: configuration, crop split, losses, learning rates, checkpoint scores, test metrics in total and per source;
+   - <code>test_metrics.csv</code>, <code>training_curve.png</code> and <code>summary.txt</code>.</li>
+</ol>
+<p><code>runs/overview.html</code> puts every model on one page.</p>
+<p><strong>Using the new model.</strong> The fine-tuned models are saved under <code>results/repair_model/</code>. In E, part 2, set <em>Model</em> to <em>Custom Model</em> with the new model, or compare it with others in <em>MODEL COMPARISON</em>. The model's <code>_norm.json</code> sidecar tells inference to compute each volume's own tissue range.</p>
+<p><strong>The defaults and the guardrail.</strong> The defaults follow the Cellpose fine-tuning recommendations: learning rate 1e-5, weight decay 0.1, AdamW, batch size 1 (the most updates per epoch and the least GPU memory, but slower). Small repair sets risk overfitting, and the held-out test F1 is the check: if it drops instead of rising, reduce the epochs, add data or lower the learning rate. Lower <em>Min masks</em> if your repairs are sparse.</p>
+<p><a id="ledger"></a></p>
+<h3 id="label-ledger-and-suspect-ranker-x_label_feedback">Label ledger and suspect ranker (X_label_feedback)</h3>
+<p><code>X_label_feedback</code> (in <code>notebooks/</code>, environment <code>danuser</code>) keeps every manual correction of a sample's labels in one ledger and learns from these ledgers which labels of a fresh segmentation a correction is likely to touch.</p>
+<p><strong>Lineage.</strong> Every label export records its stage in a <code>_lineage.json</code> next to it:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Stage code</th>
+<th style="text-align: left;">Written by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>E-auto</code></td>
+<td style="text-align: left;">E's Cellpose export</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>E-repair</code></td>
+<td style="text-align: left;">E+ export of a repaired version</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F</code></td>
+<td style="text-align: left;">F's <code>_repaired_nuclei.tif</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>G</code></td>
+<td style="text-align: left;">G's nuclei</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Part 1, Ledgers.</strong> There is one ledger per sample, in the <code>label_ledger</code> folder of the sample's data folder.
+1. Browse for the <em>last</em> label file of the sample (usually the newest G or F export).
+2. <strong>Find chain</strong> lists the files behind it (E automatic → E repair → F → G). Remove a wrong file, move one up, or add one.
+3. Choose the nuclei image with its channel and, if wanted, E's flow checkpoint.
+4. <strong>Build</strong> saves the ledger (<code>&lt;sample&gt;_ledger.csv</code>) and rewrites <code>overview.html</code> beside it.</p>
+<p>Each change is recorded with the root labels it goes back to and, for deletions, why the label went (review, size filter, tissue mask, unclassified).</p>
+<p><strong>Part 2, Crop ledgers.</strong> Every training crop is paired with its masks from before the repair (from the crop itself or the Drive batch) and the two are compared. The result is <code>results/label_suspects/crops_ledger.csv</code>.</p>
+<p><strong>Part 3, Ranker.</strong>
+1. <strong>Add</strong> each sample's <code>&lt;sample&gt;_ledger.csv</code>. The crops ledger is filled in; clear it to train on samples only.
+2. <strong>Train</strong> measures every root label (cached as <code>&lt;sample&gt;_features.parquet</code>; the first run of a sample takes about a minute). It then holds out one group at a time (each sample, or with a single sample its 4 × 4 spatial blocks, and each crop source volume) and ranks it with a model trained on the rest. The table shows, per group, the share of its errors among its top 10 % of labels (random would be 10 %).
+3. <strong>Gate.</strong> The pooled top 10 % must hold at least half of 20 or more split and merge errors.
+4. <strong>Save</strong> writes the model and its record to <code>results/label_suspects/models/&lt;name&gt;/</code>. A name already in use is refused.</p>
+<p>The saved ranker is what E+ uses under <em>Suspects</em>.</p>
+<hr />
+<p><a id="files"></a></p>
+<h2 id="6-files-reference">6. Files reference</h2>
+<p><strong>In the data folder</strong> (<code>&lt;data folder&gt;</code> is the folder of your image):</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Location</th>
+<th style="text-align: left;">What</th>
+<th style="text-align: left;">Written by</th>
+<th style="text-align: left;">Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>&lt;notebook&gt;/audit.jsonl</code>, <code>&lt;notebook&gt;/report.html</code></td>
+<td style="text-align: left;">run record of that notebook</td>
+<td style="text-align: left;">every notebook</td>
+<td style="text-align: left;">you</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>pipeline_audit.jsonl</code></td>
+<td style="text-align: left;">events of all notebooks of the sample</td>
+<td style="text-align: left;">every notebook</td>
+<td style="text-align: left;">you</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>&lt;notebook&gt;/plots/</code></td>
+<td style="text-align: left;">plots</td>
+<td style="text-align: left;">the notebooks that plot</td>
+<td style="text-align: left;">you</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>A_alignment/ibex_aligned/</code></td>
+<td style="text-align: left;">one TIFF per round and channel, merged rounds, <code>ibex_alignment.log</code></td>
+<td style="text-align: left;">A</td>
+<td style="text-align: left;">Imaris</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>A_alignment/ibex_tile_aligned/</code></td>
+<td style="text-align: left;">one TIFF per tile with all rounds</td>
+<td style="text-align: left;">A</td>
+<td style="text-align: left;">stitching in Imaris</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>A_alignment/ims_channels/</code></td>
+<td style="text-align: left;"><code>&lt;stem&gt;_ch&lt;N&gt;_&lt;channel&gt;.tif</code></td>
+<td style="text-align: left;">A (EXPORT)</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B_spectral_unmixing/</code></td>
+<td style="text-align: left;">unmixed OME-TIFFs (one per method), channel-separated volume, mixing matrix, pipeline config, QC plots, <code>runs.log</code></td>
+<td style="text-align: left;">B</td>
+<td style="text-align: left;">B (<em>Previous pipeline</em>, batch)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C_deconvolution/&lt;image&gt;_deconv.ims</code> + <code>.json</code></td>
+<td style="text-align: left;">the image with deconvolved channels in place</td>
+<td style="text-align: left;">C</td>
+<td style="text-align: left;">D, E</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C_deconvolution/&lt;image&gt;_&lt;channel&gt;_deconv.tif</code></td>
+<td style="text-align: left;">one deconvolved channel (TIFF option)</td>
+<td style="text-align: left;">C</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>D_image_restoration/&lt;name&gt;_restored.ims</code>, <code>.recipe.json</code>, report, <code>recipes/</code></td>
+<td style="text-align: left;">restored image and its recipe</td>
+<td style="text-align: left;">D</td>
+<td style="text-align: left;">E</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>E_nuclear_segmentation/&lt;image&gt;_flows_checkpoint.npz</code></td>
+<td style="text-align: left;">Cellpose network output (cache)</td>
+<td style="text-align: left;">E</td>
+<td style="text-align: left;">E (<em>Resume</em>), E+ (refine, suspects), X_label_feedback</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>E_nuclear_segmentation/&lt;image&gt;_&lt;version&gt;_&lt;YYYYMMDD_HHMMSS&gt;.tif</code> + <code>_centroids.csv</code> + <code>_lineage.json</code></td>
+<td style="text-align: left;">nuclei labels</td>
+<td style="text-align: left;">E, E+</td>
+<td style="text-align: left;">E+, F</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>E+_repair_labels/</code></td>
+<td style="text-align: left;">run record only</td>
+<td style="text-align: left;">E+</td>
+<td style="text-align: left;">you</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>label_ledger/</code></td>
+<td style="text-align: left;">root labels of repaired versions, <code>&lt;sample&gt;_E-auto_&lt;hash&gt;.tif</code>, <code>&lt;sample&gt;_suspects.csv</code>, <code>&lt;sample&gt;_ledger.csv</code>, <code>overview.html</code></td>
+<td style="text-align: left;">E+, X_label_feedback</td>
+<td style="text-align: left;">E+, X_label_feedback</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F_nuclear_classification/&lt;sample&gt;_&lt;YYYYMMDD_HHMM&gt;_…</code></td>
+<td style="text-align: left;"><code>_classification.csv</code>, <code>_classifier.joblib</code>, <code>_training_pool.json</code>, <code>_tissue_mask.json</code>, <code>_classified_labels.tif</code>, <code>_repaired_nuclei.tif</code> (+ lineage), positive / negative stacks</td>
+<td style="text-align: left;">F</td>
+<td style="text-align: left;">F (<em>Load saved session</em>, <em>Earlier samples</em>), G, I</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F_nuclear_classification/…_checkpoint_*</code></td>
+<td style="text-align: left;">review checkpoints (cache)</td>
+<td style="text-align: left;">F</td>
+<td style="text-align: left;">F</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>cellpose_network/</code> (next to the image)</td>
+<td style="text-align: left;">Cellpose network output (cache)</td>
+<td style="text-align: left;">F, G</td>
+<td style="text-align: left;">F, G</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>G_cell_segmentation/&lt;image&gt;_mac-labels.tif</code>, <code>_mac-features.csv</code></td>
+<td style="text-align: left;">cells and their features</td>
+<td style="text-align: left;">G</td>
+<td style="text-align: left;">H, I, J</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>G_cell_segmentation/&lt;image&gt;_&lt;time&gt;_repaired_nuclei.tif</code>, <code>_classification.csv</code>, <code>_review_log.csv</code></td>
+<td style="text-align: left;">nuclei and classes as edited in G</td>
+<td style="text-align: left;">G</td>
+<td style="text-align: left;">G (next load), I</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>G_cell_segmentation/…_dots.csv</code>, <code>…_cell_dots.csv</code>, <code>…_dot_pool.json</code>, <code>&lt;image&gt;_dot_labels.csv</code></td>
+<td style="text-align: left;">protrusion dots and the Dots box's decisions</td>
+<td style="text-align: left;">G</td>
+<td style="text-align: left;">G, I</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>H_morphology_analysis_v2/</code></td>
+<td style="text-align: left;"><code>cell_morphology_results.csv</code>, <code>morphology_analysis.h5ad</code>, feature tables, models, <code>shape_space_&lt;date&gt;_&lt;time&gt;.pt</code>, archetype / cluster / hotspot TIFs, GIF</td>
+<td style="text-align: left;">H v2</td>
+<td style="text-align: left;">H v2 (<em>Resume</em>, <em>Frozen …</em>), I (Browse), J</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>H_morphology_analysis/</code></td>
+<td style="text-align: left;">the same for v1 (no archetypes)</td>
+<td style="text-align: left;">H v1</td>
+<td style="text-align: left;">I (pre-filled), J</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I_cytometry_analysis/</code></td>
+<td style="text-align: left;">measures (reused), table with <code>pop_&lt;name&gt;</code> columns, gates, population summary, session</td>
+<td style="text-align: left;">I</td>
+<td style="text-align: left;">I (<em>Session</em>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>J_comparative_analysis/</code></td>
+<td style="text-align: left;"><code>classifier_checkpoint.pt</code>, <code>classifier_model.pth</code>, <code>class_mapping.pkl</code>, <code>classifier_model_pooled.pth</code>, <code>conditional_autoencoder_best.pth</code>, comparison tables, <code>reference_with_classification.h5ad</code>, GIF, figures</td>
+<td style="text-align: left;">J</td>
+<td style="text-align: left;">J</td>
+</tr>
+</tbody>
+</table>
+<p><strong>In the repository</strong> (on this workstation <code>D:\claude\RTMsegmentation</code>):</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Location</th>
+<th style="text-align: left;">What</th>
+<th style="text-align: left;">Written by</th>
+<th style="text-align: left;">Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>results/repair_training_crops/</code></td>
+<td style="text-align: left;">repair crops with <code>_meta.json</code>; <code>excluded_crops.json</code>, <code>crop_split.json</code>, <code>cellpose_training/</code> (scratch)</td>
+<td style="text-align: left;">E+ (commit, iPad import, merge), E (slice preparation)</td>
+<td style="text-align: left;">E (training), X_label_feedback</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>results/repair_model/</code></td>
+<td style="text-align: left;">fine-tuned Cellpose models; <code>runs/&lt;model&gt;/</code> and <code>runs/overview.html</code></td>
+<td style="text-align: left;">E (training)</td>
+<td style="text-align: left;">E (<em>Custom Model</em>, model comparison)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>results/label_suspects/</code></td>
+<td style="text-align: left;"><code>crops_ledger.csv</code>, ranker models in <code>models/&lt;name&gt;/</code></td>
+<td style="text-align: left;">X_label_feedback</td>
+<td style="text-align: left;">E+ (<em>Suspects</em>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>results/incoming/&lt;machine&gt;/</code></td>
+<td style="text-align: left;">copies of other machines' crops</td>
+<td style="text-align: left;">you</td>
+<td style="text-align: left;">E+ (<em>Merge</em>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>src/&lt;notebook&gt;_inputs.json</code></td>
+<td style="text-align: left;">remembered loads</td>
+<td style="text-align: left;">every notebook</td>
+<td style="text-align: left;">every notebook</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>src/*_defaults.json</code></td>
+<td style="text-align: left;">saved panel settings (some keep their pre-2026-12-09 letters)</td>
+<td style="text-align: left;"><em>Set as default</em></td>
+<td style="text-align: left;">the panels</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>notebooks/deconv_presets.json</code></td>
+<td style="text-align: left;">C's presets</td>
+<td style="text-align: left;">C</td>
+<td style="text-align: left;">C</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>notebooks/morphisto/</code></td>
+<td style="text-align: left;">the pipeline notebooks and the landing page (<code>00_MORPHISTO.ipynb</code>, icons in <code>landing/</code>)</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">JupyterLab</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Elsewhere:</strong></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Location</th>
+<th style="text-align: left;">What</th>
+<th style="text-align: left;">Written by</th>
+<th style="text-align: left;">Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>G:/My Drive/MORPHISTO repair/</code> (Google Drive for Desktop)</td>
+<td style="text-align: left;">iPad batches, with <code>repaired/</code> per batch</td>
+<td style="text-align: left;">E+ (<em>Export batch</em>), the Nuclei Repair app</td>
+<td style="text-align: left;">the iPad app, E+ (<em>Import</em>), X_label_feedback</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><a id="troubleshooting"></a></p>
+<h2 id="7-troubleshooting">7. Troubleshooting</h2>
+<h3 id="jupyterlab-and-the-notebooks">JupyterLab and the notebooks</h3>
+<p><strong>JupyterLab says the notebook file has changed on disk.</strong> The notebooks are sometimes updated while one is open. Choose <strong>Revert</strong> (or <em>File → Reload Notebook from Disk</em>) to load the updated version. <em>Overwrite</em> would write your open copy back over the update.</p>
+<p><strong>Saving fails ("permission denied", or the save is refused).</strong> The notebook is locked. That is intended: your results still go to the results folder. To keep changes to the notebook itself, click the lock button next to the pipeline bar to unlock it.</p>
+<p><strong>After an update of the code in <code>src/</code>, the notebook still behaves as before.</strong> Restart the kernel. The notebooks do not reload modules in a running kernel.</p>
+<p><strong>A plot or panel does not appear.</strong> Use JupyterLab in the browser, as the Desktop shortcut opens it; some plots drawn from a button do not show in other front ends.</p>
+<p><strong>The kernel died after FREE MEMORY.</strong> That is what the cell does. Export before you run it.</p>
+<p><strong>Old step letters in a text, a file name or a run record.</strong> Run records and file names made before 9 December 2026 use the old letters. Run the migration once per data folder (see <a href="#upgrading">Upgrading from the old letters</a>).</p>
+<h3 id="inputs-and-files">Inputs and files</h3>
+<p><strong>The wrong file is pre-filled.</strong> Pre-filled means the previous step's <em>newest</em> output in the workspace, or the files of the last load. Browse for the one you want. For F, the newest file in <code>E_nuclear_segmentation/</code> is whichever you exported last, from E or from E+.</p>
+<p><strong>A step does not find the previous step's results.</strong> Check the <code>Workspace</code> line printed at LOAD. Pre-filling works only within one data folder. Results made before the letter change sit in old-named folders until you migrate them.</p>
+<p><strong>Results ended up in an unexpected folder.</strong> The results folder follows the main input's data folder. Choose an input in the intended data folder.</p>
+<p><strong>The export asks about existing files.</strong> Choose an addition to the names (a free one is suggested), overwrite, or cancel. Nothing was written yet.</p>
+<p><strong>A later step no longer finds an exported file.</strong> Do not rename exported files by hand; the next steps find them by their endings (<code>_mac-labels.tif</code>, <code>_repaired_nuclei.tif</code>, <code>_classification.csv</code>, the date and time of E's labels). Use <em>Add to names</em> instead, which keeps those endings.</p>
+<p><strong>I stops with "cells have no nucleus of their id".</strong> The cell labels and the nuclei labels come from different exports. Take both from the same G export.</p>
+<p><strong>I has no morphology results although H v2 ran.</strong> I pre-fills from H v1's folder only. Browse to <code>H_morphology_analysis_v2/cell_morphology_results.csv</code>.</p>
+<h3 id="memory-and-gpu">Memory and GPU</h3>
+<p><strong>Out of memory (GPU or RAM), or a very slow machine.</strong> End the kernels of the notebooks you finished (FINISH → FREE MEMORY). Each open kernel keeps its memory, GPU memory included, until it ends.</p>
+<p><strong>E runs out of GPU memory.</strong> Turn on the seed cap in <em>Normalize and preview</em> (it is on by default above 200 million voxels), and lower <em>Batch Size</em>. The mask step moves to the CPU by itself when the flows do not fit on the GPU.</p>
+<p><strong>E crashed during inference.</strong> The network output is in the flow checkpoint. Choose <em>Resume from checkpoint</em> and run the inference cell again. Keep the checkpoint until E+ is done, because E+ uses it to refine and to rank suspects.</p>
+<p><strong>F's Cellpose 3D is slow.</strong> It runs in full-Z tiles sized to the RAM available when it starts; close other kernels first.</p>
+<p><strong>G's full-volume watershed needs the Cellpose output again.</strong> The review cells free the memory of finished stages. Re-run the Cellpose cell, the landscape cell and the watershed cell.</p>
+<p><strong>H's autoencoder runs out of GPU memory.</strong> Lower the <em>Batch Size</em>, or untick <em>Use GPU (CUDA)</em> to train on the CPU (slower).</p>
+<p><strong>B's NNLS says "CPU-vectorized".</strong> CuPy (GPU) is not available; the unmixing still runs, on the CPU. For quick tests, load a coarser pyramid level.</p>
+<h3 id="particular-steps">Particular steps</h3>
+<p><strong>A: a tile is MISSING in <em>Match tiles</em>.</strong> The rounds' tiles are matched by their <em>Image N</em> index. Check that every round folder holds a tile with that index.</p>
+<p><strong>B: the condition number is high.</strong> Above 100, the ROIs contain bleed-through: move them to purer regions, or use Tikhonov. Above 50, try Tikhonov with alpha 0.01–0.1.</p>
+<p><strong>C: clipped intensities in the 16-bit <code>.ims</code>.</strong> The export prints how many voxels were clipped above 65535. Export as 32-bit to keep them.</p>
+<p><strong>E: segmentation errors remain whatever the thresholds.</strong> Repair crops in E+ and fine-tune Cellpose in E (see <a href="#training">Training data and models</a>).</p>
+<p><strong>E: the fine-tuned model is worse on the test crops.</strong> Reduce the epochs, add crops (from several images), or lower the learning rate. Check that the crops were corrected completely.</p>
+<p><strong>E+: the Suspects option has no model.</strong> A ranker must first be trained and saved in <code>X_label_feedback</code> (part 3).</p>
+<p><strong>F: nuclei disappeared after the export.</strong> The export deletes the nuclei left unclassified, in place, and the lineage records their ids. Export once the review is done.</p>
+<p><strong>F: extra Cellpose markers made the classifier worse.</strong> With few annotations, extra features can cost accuracy. Compare on the blind test set, and drop them if they do not help.</p>
+<p><strong>G: seed edits are gone.</strong> Re-running <em>Load Data</em> drops the edits made in the <em>Seeds</em> box. Export first.</p>
+<p><strong>G: the watershed settings went back to an earlier state.</strong> Re-running the watershed-settings cell resets them to the saved defaults.</p>
+<p><strong>I: the gates are gone after re-running the gating cell.</strong> Use <em>Load gates</em>, or reload a saved session.</p>
+<p><strong>J: the classifier changes from run to run.</strong> <em>Train</em> always trains a new classifier. To reuse one, tick <em>Load existing classifier</em>.</p>
+</body>
+</html>

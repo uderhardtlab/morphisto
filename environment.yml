@@ -1,0 +1,64 @@
+# The MORPHISTO environment: conda env create -f environment.yml
+# Versions as on the workstation it was developed on (Windows 11, CUDA 12).
+name: morphisto
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.9
+  - pip
+  - pytorch=2.5.0
+  - pytorch-cuda=12.1
+  - torchvision
+  - napari=0.5.6
+  - pyqt=5.15
+  - numba=0.60.0
+  - scikit-image=0.24.0
+  - pywavelets=1.6.0
+  - jupyterlab=4.4
+  - ipywidgets=8.1
+  - ipykernel
+  - nbformat
+  - nbclient
+  - click
+  - tqdm
+  - pip:
+      - numpy==1.26.4
+      - scipy==1.13.1
+      - pandas==2.3.3
+      - matplotlib
+      - seaborn==0.13.2
+      - scikit-learn==1.6.1
+      - h5py==3.14.0
+      - tifffile==2024.8.30
+      - pillow==11.3.0
+      - opencv-python-headless==4.11.0.86
+      - cellpose==4.2.1.1
+      - cupy-cuda12x==13.6.0
+      - SimpleITK==2.5.3
+      - connected-components-3d==3.26.1
+      - fastremap==1.17.7
+      - edt==3.0.0
+      - dask
+      - pyarrow==20.0.0
+      - pyqtgraph==0.13.7
+      - networkx==3.2.1
+      - python-igraph==1.0.0
+      - leidenalg==0.11.0
+      - scikit-network==0.33.4
+      - umap-learn==0.5.9.post2
+      - trimesh==4.9.0
+      - robust-laplacian==1.0.0
+      - dipy==1.10.0
+      - pycpd==2.0.0
+      - psfmodels==0.3.3
+      - czifile==2019.7.2.1
+      - fpbase==0.1.2
+      - anndata==0.10.9
+      - scikit-posthocs
+      - threadpoolctl==3.6.0
+      - joblib==1.5.2
+      - psutil==7.1.3
+      - markdown==3.9
+      - pytest==8.4.2

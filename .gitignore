@@ -1,0 +1,35 @@
+# Results, training material and models: never in git (large, and they hold data)
+results/
+data/
+*.ims
+*.tif
+*.tiff
+*.h5
+*.hdf5
+*.npz
+*.npy
+*.pt
+*.pth
+
+# Per machine: the settings panels save and the inputs notebooks remember
+src/*_defaults.json
+src/*_inputs.json
+src/workspace.json
+
+# Python, Jupyter, tests
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Editors, OS, secrets
+.idea/
+.vscode/
+.claude/
+.env
+.DS_Store
+Thumbs.db
+
+# ...except the tests' own small fixtures
+!tests/data/
+!tests/data/**

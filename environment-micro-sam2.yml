@@ -1,0 +1,13 @@
+# The SAM2 worker of E+_repair_labels (micro-sam 2): conda env create -f environment-micro-sam2.yml
+# E+ starts it in the background from the env named micro-sam2 next to the
+# morphisto env -- keep the name.
+name: micro-sam2
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - micro_sam=2.0.0
+  - pytorch=*=cuda*
+  - h5py
+  - tifffile
+  - pytest

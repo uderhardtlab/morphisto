@@ -1,0 +1,2 @@
+# Notebooks keep their CRLF line endings byte for byte (scripts/nbio.py edits them so)
+*.ipynb -text
