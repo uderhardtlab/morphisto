@@ -1,6 +1,11 @@
-# MORPHISTO
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/morphisto-dark.png">
+    <img src="docs/logo/morphisto-light.png" alt="MORPHISTO: Morphologies In Situ Ontology" width="600">
+  </picture>
+</p>
 
-**Morphologies In Situ** -- a JupyterLab pipeline for 3D fluorescence images
+**MORPHISTO** is a JupyterLab pipeline for 3D fluorescence images
 (Imaris `.ims`, TIFF, HDF5): from aligning the acquisition rounds to the nuclei
 and cells of every sample, their morphology, cytometry, and the comparison
 between conditions. Each step is a notebook with napari viewers and simple
